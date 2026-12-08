@@ -104,8 +104,15 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
         const profile=riverProfile(gx,side),beach=outer?profile.farBeach:profile.nearBeach;
         const edge=profile.center+(outer?profile.farWidth:-profile.nearWidth),direction=outer?1:-1;
         const r=regionAt(gx),patch=Math.sin(gx*.18+side)+Math.sin(gx*.071+side*2);
-        const z=side*(edge+direction*(.25+rng()*1.5)),y=renderedHeight(gx,z);
-        if(patch>-.25 && !(r>.65&&r<1.5&&rng()<.55))reeds.push({x,y:y-.12,z,s:.6+rng()*.75,r,angle:rng()*6});
+        const base=.25+rng()*1.5,z=side*(edge+direction*base);
+        // Reeds grow in clumps along the waterline rather than as evenly spread single stalks.
+        if(patch>-.25 && !(r>.65&&r<1.5&&rng()<.55)) {
+            const clump=3+Math.floor(rng()*(patch>.6?3:2));
+            for(let k=0;k<clump;k++) {
+                const kx=x+(rng()-.5)*1.6,kz=z+side*direction*Math.max(rng()-.35,(.05-base)/.9)*.9;
+                reeds.push({x:kx,y:renderedHeight(origin+kx,kz)-.12,z:kz,s:(.55+rng()*.8)*(k?1:1.15),r,angle:rng()*6});
+            }
+        }
         if(i%6===0) {
             const zz=side*(edge+direction*(.1+rng()*beach*.6));
             bankStones.push({x,y:renderedHeight(gx,zz)-.1,z:zz,s:.5+rng()*1.1,r,angle:rng()*6});
