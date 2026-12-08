@@ -61,12 +61,12 @@ function boot() {
     const chapter2Scenario = sandbox && ['shore', 'chapter2'].includes(params.get('scenario') || '');
     if (chapter2Scenario) {
         state = freshState(); state.keepLevel = 3; state.expansions = 2; state.creatureLevel = 2; state.beacon = true; state.elapsed = 1400; state.beaconAt = 1200; state.nextId = 100;
-        state.chapter = params.get('scenario') === 'shore' || params.has('kiln') ? 2 : 1; state.chapter2At = 1300;
+        state.chapter = params.get('scenario') === 'shore' || params.has('kiln') || params.has('lens') ? 2 : 1; state.chapter2At = 1300;
         const level = (key: string, fallback: number) => params.has(key) ? Math.min(3, Math.max(0, Math.round(Number(params.get(key)) || 0))) : fallback;
         if (state.chapter === 2) { state.kilnLevel = level('kiln', 2); state.lensStage = level('lens', 2); }
         state.distance = Number(params.get('routeDistance')) || (params.get('scenario') === 'shore' ? 1140 : 720);
         state.resources = { stone: 900, essence: 300, runes: 160, moonglass: state.chapter === 2 ? 90 : 0 };
-        if (state.lensStage === 3) state.lensAt = state.elapsed;
+        if (state.lensStage === 3) { state.lensAt = state.elapsed; state.distance = Math.max(state.distance, 1060); }
         state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }, { id: 17, kind: 'garden', pad: 5, level: 3 }, { id: 18, kind: 'watchtower', pad: 8, level: 3 }];
     }
     if(sandbox && params.get('scenario') === 'starved') {
@@ -324,7 +324,7 @@ function boot() {
             save();
         }
         if (simulated)
-            settlement.sync(state, ui.placing); wayfinder.sync(state);
+            { settlement.sync(state, ui.placing); wayfinder.sync(state); }
         const reduced = systemReduced.matches || state.settings.reducedMotion;
         // Render the unconsumed fraction of the fixed step as well. All moving
         // scenery and planted feet must share this clock to avoid sliding.

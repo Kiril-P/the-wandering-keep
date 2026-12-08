@@ -159,7 +159,8 @@ export function beaconReason(s: GameState) { if (s.beacon)
 export function activateBeacon(s: GameState) { if (beaconReason(s))
     return false; spend(s, BEACON_COST); s.beacon = true; s.beaconAt = s.elapsed; return true; }
 /** On the Glass Shore during chapter 2, roadside outcrops are sea-glass and also yield moonglass. */
-export const seaGlass = (s: GameState) => s.chapter === 2 && regionIndex(s) >= SHORE_REGION;
+// True when the next strike can pay out moonglass: an outcrop in reach was born on the Glass Shore.
+export const seaGlass = (s: GameState) => s.outcrops.some(o => isSeaGlass(s, o));
 /** An outcrop that surfaced on the shore during chapter 2 is sea-glass. */
 export const isSeaGlass = (s: GameState, o: Outcrop) => s.chapter === 2 && o.born >= REGIONS[SHORE_REGION].distance;
 export function startChapter2(s: GameState) { if (!s.beacon || s.chapter === 2)
@@ -245,6 +246,10 @@ export function deserialize(raw: string | null): GameState | null {
         if (s.chapter === 2 && (!s.beacon || s.chapter2At > s.elapsed))
             return null;
         if (s.lensAt > s.elapsed || (s.lensStage === 3 && regionIndex(s) < SHORE_REGION))
+            return null;
+        if (s.chapter === 2 && s.chapter2At < s.beaconAt)
+            return null;
+        if (s.lensStage === 3 ? s.lensAt < s.chapter2At : s.lensAt !== 0)
             return null;
         if (!finite(s.spawnClock) || s.spawnClock >= 7 || !Array.isArray(s.outcrops) || s.outcrops.length > 3 || !s.outcrops.every(o => integer(o.id, 1, s.nextId - 1) && integer(o.hits, 1, 6) && typeof o.born === 'number' && Number.isFinite(o.born) && o.born >= -3 && o.born <= s.distance && (o.side === 1 || o.side === -1)))
             return null;

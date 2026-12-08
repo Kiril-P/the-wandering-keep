@@ -59,7 +59,7 @@ export function createOutcrop(o:Outcrop,seaGlass=false){
         crackG.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));crackG.computeBoundingSphere();
     }
     damage(o.hits);
-    return {root,chunks,proxy,weakPoints,damage,height,color:stoneMaterials[variant].color,
+    return {root,chunks,proxy,weakPoints,damage,height,color:(seaGlass?seaGlassMaterial:stoneMaterials[variant]).color,
         dispose(){chunks.forEach(c=>c.geometry.dispose());crackG.dispose();root.removeFromParent();}};
 }
 export type OutcropArt=ReturnType<typeof createOutcrop>;

@@ -14,6 +14,8 @@ test('Saves from before chapter 2 load as chapter 1, and chapter 2 fields are va
  const bad=lit();bad.kilnLevel=1;assert.equal(game.deserialize(game.serialize(bad)),null,'chapter 1 cannot own a kiln');
  const early=lit();early.chapter=2;early.lensStage=3;early.lensAt=1250;assert.equal(game.deserialize(game.serialize(early)),null,'the last lens stage needs the shore');
  const noBeacon=game.freshState();noBeacon.chapter=2;assert.equal(game.deserialize(game.serialize(noBeacon)),null);
+ const odd=lit();game.startChapter2(odd);odd.distance=1100;odd.lensStage=3;odd.lensAt=0;assert.equal(game.deserialize(game.serialize(odd)),null,'a turned lens needs a time after chapter 2 began');
+ odd.lensStage=2;odd.lensAt=1350;odd.elapsed=1400;assert.equal(game.deserialize(game.serialize(odd)),null,'an unturned lens has no time');
  const ok=lit();game.startChapter2(ok);ok.kilnLevel=2;ok.lensStage=1;ok.resources.moonglass=12.5;assert.deepEqual(game.deserialize(game.serialize(ok)),ok);
 });
 test('Chapter 2 starts only after the beacon, once',()=>{
@@ -28,7 +30,9 @@ test('The kiln conserves inputs, runs after forges, and reports its own status',
  assert.match(game.production(s).kiln.status,/Waiting/);
  // Forges take their inputs before the kiln does.
  const f=lit();game.startChapter2(f);f.kilnLevel=1;f.buildings=[{id:1,kind:'forge',pad:0,level:1}];f.resources={stone:4,essence:3,runes:0,moonglass:0};game.tick(f,.1);
- const rune=game.buildingRate(f,f.buildings[0])*.1;assert.ok(Math.abs(f.resources.runes+f.resources.moonglass-rune)<1e-9||f.resources.runes>0);
+ const rune=game.buildingRate(f,f.buildings[0])*.1,glass=Math.min(game.kilnRate(f)*.1,(4-4*rune)/3,rune);
+ assert.ok(glass>0&&glass<rune,'the kiln is limited by the runestones the forge just made');
+ assert.ok(Math.abs(f.resources.moonglass-glass)<1e-9&&Math.abs(f.resources.runes-(rune-glass))<1e-9&&Math.abs(f.resources.stone-(4-4*rune-3*glass))<1e-9,'forge first, then kiln');
  const p=lit();game.startChapter2(p);p.kilnLevel=2;p.resources={stone:500,essence:0,runes:500,moonglass:0};
  const preview=game.production(p).rates.moonglass;const before=p.resources.moonglass;game.tick(p,.1);assert.ok(Math.abs((p.resources.moonglass-before)/.1-preview)<1e-9,'preview matches the simulated tick');
 });
@@ -44,7 +48,7 @@ test('Sea-glass outcrops add moonglass only on the shore during chapter 2',()=>{
  game.startChapter2(s);game.gather(s,50,true);assert.equal(s.resources.moonglass,2);game.gather(s,50);assert.equal(s.resources.moonglass,3);
  s.distance=800;s.outcrops[0].born=800;game.gather(s,50);assert.equal(s.resources.moonglass,3);
 });
-test('A typical chapter 1 ending reaches the end of chapter 2 in about 15–25 minutes without manual gathering',()=>{
+test('A typical chapter 1 ending reaches the end of chapter 2 in about 12–28 minutes without manual gathering',()=>{
  const s=game.freshState(),kinds=['quarry','garden','forge','garden','quarry','forge','watchtower','garden','forge'];
  const free=()=>Array.from({length:game.capacity(s)},(_,i)=>i).find(i=>!s.buildings.some(b=>b.pad===i));
  for(let step=0;step<30000&&!s.beacon;step++){

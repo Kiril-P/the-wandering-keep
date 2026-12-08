@@ -172,7 +172,7 @@ export function createGameUI(get: () => GameState, callbacks: {
         if (el?.id === 'confirm-reset' && confirmReset) {
             modal.close();
             callbacks.reset();
-            summaryShown = false;
+            summaryShown = false; chapter2SummaryShown = false;
             choose(null);
             welcome();
         }
@@ -220,9 +220,10 @@ export function createGameUI(get: () => GameState, callbacks: {
         const s = get(), stopped = callbacks.paused(), flow = production(s), rates = stopped ? {stone:0,essence:0,runes:0,moonglass:0} : flow.rates, region = regionIndex(s), q = objective(s);
         const waiting = [...flow.buildings.values()].filter(b => b.missing.length);
         const missing = [...new Set(waiting.flatMap(b => b.missing))];
-        const supply = !stopped && missing.length ? `Forges ${rates.runes < 1e-7 ? "waiting for" : "limited by"} ${missing.join(" and ")}` : "";
+        const forgesStalled = waiting.every(b => b.rate < 1e-7);
+        const supply = !stopped && missing.length ? `Forges ${forgesStalled ? "waiting for" : "limited by"} ${missing.join(" and ")}` : "";
         const kilnMissing = !stopped && flow.kiln?.missing.length ? flow.kiln.missing : [];
-        setHTML($('resources'), shownResources(s).map(r => r === 'moonglass' ? `<div class="resource moonglass" title="${kilnMissing.length ? `Kiln waiting for ${kilnMissing.join(' and ')}` : seaGlass(s) ? 'Moonglass · sea-glass outcrops add more' : LABELS[r]}"><span class="resource-icon">◈</span><div><span>${LABELS[r]}</span><b>${fmt(s.resources[r])}</b></div><small>${kilnMissing.length ? `<span class="supply-hint">Needs ${kilnMissing.join(' + ')}</span>` : `+${rates[r].toFixed(2)}/s`}</small></div>` : `<div class="resource ${r}" title="${r === 'runes' && supply ? supply : LABELS[r]}"><span class="resource-icon">${ICONS[r]}</span><div><span>${LABELS[r]}</span><b>${fmt(s.resources[r])}</b></div><small class="${rates[r] < 0 ? 'negative' : ''}">${r === 'runes' && supply ? `<span class="supply-hint">${rates.runes < 1e-7 ? 'Needs ' : 'Low '}${missing.join(' + ')}</span>` : `${rates[r] >= 0 ? '+' : ''}${rates[r].toFixed(2)}/s`}</small></div>`).join(''));
+        setHTML($('resources'), shownResources(s).map(r => r === 'moonglass' ? `<div class="resource moonglass" title="${kilnMissing.length ? `Kiln waiting for ${kilnMissing.join(' and ')}` : seaGlass(s) ? 'Moonglass · sea-glass outcrops add more' : LABELS[r]}"><span class="resource-icon">◈</span><div><span>${LABELS[r]}</span><b>${fmt(s.resources[r])}</b></div><small>${kilnMissing.length ? `<span class="supply-hint">Needs ${kilnMissing.join(' + ')}</span>` : `+${rates[r].toFixed(2)}/s`}</small></div>` : `<div class="resource ${r}" title="${r === 'runes' && supply ? supply : LABELS[r]}"><span class="resource-icon">${ICONS[r]}</span><div><span>${LABELS[r]}</span><b>${fmt(s.resources[r])}</b></div><small class="${rates[r] < 0 ? 'negative' : ''}">${r === 'runes' && supply ? `<span class="supply-hint">${forgesStalled ? 'Needs ' : 'Low '}${missing.join(' + ')}</span>` : `${rates[r] >= 0 ? '+' : ''}${rates[r].toFixed(2)}/s`}</small></div>`).join(''));
         setHTML($('objective'), `<span>Next</span> ${q.title} <span aria-hidden="true">↗</span>`);
         $<HTMLButtonElement>('gather').disabled = s.outcrops.length === 0;
         $('gather').title = s.outcrops.length ? (seaGlass(s) ? 'Launch pick for 2 stone and 1 moonglass (E). Golden seams give 3 stone and 2 moonglass.' : 'Launch pick for 2 stone (E). Hold a rock and aim at a golden seam for 3.') : 'More outcrops are coming along the road';
