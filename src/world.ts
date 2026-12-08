@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SECTION_SIZE, createTerrain, terrainMaterial } from './world/terrain';
 import { vegetationLibrary, populateVegetation } from './world/vegetation';
 import { waterMaterial, rivers } from './world/water';
-import { landmarks, sanctuaryGlow } from './world/landmarks';
+import { landmarks, sanctuaryGlow, answeringLamp } from './world/landmarks';
 import { createAtmosphere } from './world/atmosphere';
 import { createWeather } from './world/weather';
 import { sampleEnvironment, type Environment } from './environment';
@@ -24,9 +24,11 @@ export function createWorld(scene:THREE.Scene,options:{density?:number}={}){
         group.add(createTerrain(origin,groundM));rivers(group,origin,waterM);populateVegetation(group,origin,vegetation,options.density??1);landmarks(group,origin,fallsM,waterM);root.add(group);return group;
     }
     function release(group:THREE.Group){group.traverse(o=>{if((o instanceof THREE.Mesh||o instanceof THREE.Points)&&!o.userData.sharedWorldGeometry)o.geometry.dispose();if(o instanceof THREE.InstancedMesh)o.dispose();});group.removeFromParent();}
-    return {root,footsteps,encounters,reactToFeet(contacts:readonly FootContact[],distance:number,elapsed:number,reduced=false){footsteps.update(contacts,distance,elapsed,reduced,environment.wetness);},setEnvironment(value:Environment){environment=value;night.value=value.night;},setRegion(value:number,lighting=THREE.MathUtils.clamp(value-1,0,1)){night.value=lighting;},update(distance:number,elapsed:number,reduced=false,beacon=false){
+    return {root,footsteps,encounters,reactToFeet(contacts:readonly FootContact[],distance:number,elapsed:number,reduced=false){footsteps.update(contacts,distance,elapsed,reduced,environment.wetness);},setEnvironment(value:Environment){environment=value;night.value=value.night;},setRegion(value:number,lighting=THREE.MathUtils.clamp(value-1,0,1)){night.value=lighting;},update(distance:number,elapsed:number,reduced=false,beacon=false,answered=false){
         time.value=reduced?0:elapsed;
         sanctuaryGlow.emissiveIntensity=.35+night.value*.15+(beacon?.5:0);
+        // The Answering Light glows faintly until the Wayfinder is turned toward it, then flares and pulses.
+        answeringLamp.emissiveIntensity=answered?2.2+night.value*1.5+(reduced?0:Math.sin(elapsed*1.3)*.35):.35+night.value*.5;
         let sectionsChanged=false;
         const center=Math.round(-distance/SECTION_SIZE);
         for(const [index,group] of sections)if(Math.abs(index-center)>4){release(group);sections.delete(index);sectionsChanged=true;}

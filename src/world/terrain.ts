@@ -2,8 +2,8 @@ import { journeyAt } from './journey';
 import * as THREE from 'three';
 export const SECTION_SIZE = 96;
 export const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-// Chapter 2's Glass Shore. Enabled only for the development blockout until it is built.
-export const shoreFeature = { enabled: false };
+// Chapter 2's Glass Shore. Tests can switch it off to check the chapter 1 landscape on its own.
+export const shoreFeature = { enabled: true };
 export const SHORE_START = 1050, SHORE_END = 1170;
 export const shoreAt = (x: number) => shoreFeature.enabled ? smooth(SHORE_START, SHORE_END, -x) : 0;
 // The camera-side valley floods over a short stretch; the sea surface starts halfway along it.
@@ -88,7 +88,7 @@ function baseHeight(x: number, z: number) {
 export function sourceLevel(x:number,z:number){return baseHeight(x,z)+.12;}
 export function surfaceHeight(x:number,z:number){
     let y=baseHeight(x,z);
-    if(Math.abs(z)>79&&Math.abs(z)<91){
+    if(Math.abs(z)>79&&Math.abs(z)<91&&!(z<0&&floodAt(x)>0)){ // no waterfall source pools in the sea
         const origin=Math.round(x/SECTION_SIZE)*SECTION_SIZE;
         for(const [site] of waterfallSites(origin,Math.sign(z))){
             const xx=origin+site,r=Math.hypot((x-xx)/5,(Math.abs(z)-85)/7);

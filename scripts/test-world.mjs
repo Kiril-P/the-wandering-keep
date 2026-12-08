@@ -1,7 +1,7 @@
 import {build} from 'esbuild';
 import assert from 'node:assert/strict';
-const output=await build({stdin:{contents:"export * as THREE from 'three'; export {createWorld} from './src/world'; export {surfaceHeight,renderedHeight,SECTION_SIZE,TERRAIN_SEGMENTS,WATER_LEVEL,riverProfile,regionAt,createTerrain,waterfallSites,riverCenter} from './src/world/terrain'; export {waterfallPath,ribbon,riverSurface} from './src/world/water'; export {mountain} from './src/world/landmarks'; export {fracturedRock} from './src/world/geology'; export {createWildlife} from './src/world/wildlife';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false});
-const {THREE,createWorld,surfaceHeight,renderedHeight,SECTION_SIZE,TERRAIN_SEGMENTS,WATER_LEVEL,riverProfile,regionAt,createTerrain,waterfallSites,riverCenter,waterfallPath,ribbon,riverSurface,mountain,fracturedRock,createWildlife}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
+const output=await build({stdin:{contents:"export * as THREE from 'three'; export {createWorld} from './src/world'; export {surfaceHeight,renderedHeight,SECTION_SIZE,TERRAIN_SEGMENTS,WATER_LEVEL,riverProfile,regionAt,createTerrain,waterfallSites,riverCenter,floodAt,seaAt,SEA_LINE} from './src/world/terrain'; export {waterfallPath,ribbon,riverSurface} from './src/world/water'; export {mountain} from './src/world/landmarks'; export {fracturedRock} from './src/world/geology'; export {createWildlife} from './src/world/wildlife';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',write:false});
+const {THREE,createWorld,surfaceHeight,renderedHeight,SECTION_SIZE,TERRAIN_SEGMENTS,WATER_LEVEL,riverProfile,regionAt,createTerrain,waterfallSites,riverCenter,floodAt,seaAt,SEA_LINE,waterfallPath,ribbon,riverSurface,mountain,fracturedRock,createWildlife}=await import('data:text/javascript;base64,'+Buffer.from(output.outputFiles[0].text).toString('base64'));
 for(let x=-1800;x<500;x+=3.1)for(const z of [-4.9,-3.95,-2.75,0,2.75,3.95,4.9])assert.equal(surfaceHeight(x,z),-.08,'Walking/gathering corridor remains level');
 const material=new THREE.MeshBasicMaterial();
 for(const index of [-7,-5,-3,-2,-1,0,1]){
@@ -86,6 +86,7 @@ console.log('PASS World reduced-motion integration freezes decorative wildlife')
 
 let minWidth=Infinity,maxWidth=0;
 for(let x=-1800;x<500;x+=2.7)for(const side of [-1,1]) {
+ if(side<0&&floodAt(x)>0)continue; // the camera-side valley becomes the Glass Shore sea
  const profile=riverProfile(x,side),width=profile.nearWidth+profile.farWidth;
  minWidth=Math.min(minWidth,width);maxWidth=Math.max(maxWidth,width);
  for(const edge of [profile.center-profile.nearWidth,profile.center+profile.farWidth]) {
@@ -127,3 +128,13 @@ for(const origin of [-192,0,576]) {
  ground.geometry.dispose();
 }
 console.log('PASS Rendered-height sampler agrees with terrain raycasts');
+
+// Glass Shore: the camera-side valley floods into open sea, the far river continues, and the road stays dry.
+for(let x=-SEA_LINE-6;x>-1800;x-=4.3){
+ assert.ok(seaAt(x),'Beyond the sea line the shore is open water');
+ assert.ok(surfaceHeight(x,-8)>WATER_LEVEL,'The ridge beside the road stays above the sea');
+ if(floodAt(x)>.99)for(const z of [-55,-70,-90,-150])assert.ok(surfaceHeight(x,z)<WATER_LEVEL,'The flooded valley lies below the sea surface');
+ const far=riverProfile(x,1);assert.ok(surfaceHeight(x,far.center)<WATER_LEVEL-2,'The far river keeps its channel');
+}
+assert.ok(regionAt(-1300)>2.99&&regionAt(-900)<=2,'The shore palette begins after the highlands');
+console.log('PASS Glass Shore floods only the camera-side valley, keeps the road dry, and keeps the far river');
