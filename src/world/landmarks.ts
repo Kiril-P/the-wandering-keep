@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { M, box, cyl, mesh, rock, beam, consolidate, rand } from '../art';
-import { blendColor, regionAt, surfaceHeight, waterfallSites, cliffShift } from './terrain';
+import { blendColor, regionAt, floodAt, surfaceHeight, waterfallSites, cliffShift, WATER_LEVEL, SECTION_SIZE } from './terrain';
 import { waterfall } from './water';
 import { fracturedRock, geologyMaterial } from './geology';
 export function mountain(root:THREE.Group,x:number,z:number,height:number,radius:number,region:number,seed:number,layer:number){
@@ -85,11 +85,40 @@ function sanctuary(root:THREE.Group,origin:number,x:number,z:number){
     const crystal=mesh(g,new THREE.OctahedronGeometry(2.1),sanctuaryGlow,x,base+11,z,1,2,1);
     crystal.userData.sanctuary=true;consolidate(g);g.name='Sanctuary above the cloud sea';
 }
+// Chapter 2 blockout: grey primitives standing in for sea stacks, ruined lighthouses
+// and the Answering Light. They establish scale and placement before final art.
+export const ANSWERING_LIGHT = 1250;
+const blockoutMaterial = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: .9 });
+export const answeringLamp = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffd889, emissiveIntensity: .4 });
+function shoreBlockout(root:THREE.Group,origin:number){
+    const rng=rand(origin*919+5),g=new THREE.Group();root.add(g);g.name='Glass Shore blockout';
+    for(let cluster=0;cluster<3;cluster++){
+        const cx=(rng()-.5)*80,cz=70+cluster*55+rng()*30;
+        const count=2+Math.floor(rng()*3);
+        for(let k=0;k<count;k++){
+            const h=4+rng()*12,w=2+rng()*4,x=cx+(rng()-.5)*14,z=cz+(rng()-.5)*14;
+            box(g,blockoutMaterial,x,WATER_LEVEL+h/2-1,-z,w,h,w*(.7+rng()*.6)).rotation.y=rng()*3;
+        }
+    }
+    if(Math.abs(Math.round(origin/SECTION_SIZE))%2===1){
+        const x=(rng()-.5)*40,z=-58;
+        box(g,blockoutMaterial,x,WATER_LEVEL+2,z,12,6,10);
+        cyl(g,blockoutMaterial,x,WATER_LEVEL+5+5,z,1.3,10);
+    }
+    const lx=-ANSWERING_LIGHT-origin;
+    if(Math.abs(lx)<SECTION_SIZE/2){
+        box(g,blockoutMaterial,lx,WATER_LEVEL+3,-110,22,8,18);
+        cyl(g,blockoutMaterial,lx,WATER_LEVEL+7+13,-110,2.6,26);
+        cyl(g,answeringLamp,lx,WATER_LEVEL+7+27.5,-110,2.2,3);
+    }
+}
 export function landmarks(root:THREE.Group,origin:number,fallMaterial:THREE.Material,poolMaterial:THREE.Material){
     const rng=rand(origin*331+77),r=regionAt(origin),falls=waterfallSites(origin);
+    
     for(const side of [-1,1])for(let layer=0;layer<3;layer++)for(let i=0;i<2;i++){
         const x=-36+i*57+(rng()-.5)*12,z=side*(150+layer*82),region=regionAt(origin+x);
-        mountain(root,x,z,28+layer*19+rng()*18+Math.max(0,region-1)*12,33+layer*10,region,origin+side*721+layer*19+i,layer);
+        if(side<0&&floodAt(origin+x)>.5)continue; // open sea to the horizon
+        mountain(root,x,z,28+layer*19+rng()*18+THREE.MathUtils.clamp(region-1,0,1)*12,33+layer*10,region,origin+side*721+layer*19+i,layer);
     }
     const cliffs=new THREE.Group();root.add(cliffs);
     
@@ -106,6 +135,7 @@ export function landmarks(root:THREE.Group,origin:number,fallMaterial:THREE.Mate
                 const w = 3.5 + rng() * 6.5;
                 if (Math.abs(x) + w * .7 > 47) continue;
                 if (waterfallSites(origin, side).some(([site,width]) => Math.abs(site-x)<width*.7+w+1.8)) continue;
+                if (side < 0 && floodAt(gx) > 0) continue; // the flooded valley has no cliff bands
                 const shift=cliffShift(gx,side), z=side*(band-shift);
                 const top=surfaceHeight(gx,side*(band+3-shift));
                 const bottom=surfaceHeight(gx,side*(band-3-shift));
@@ -135,9 +165,12 @@ export function landmarks(root:THREE.Group,origin:number,fallMaterial:THREE.Mate
     }else if(r<1.5){
         if(Math.abs(Math.round(origin/96))%2===1){canyonArch(root,origin,-10,-87);canyonArch(root,origin,8,91);}
         for(const side of [-1,1]){const [x,w]=waterfallSites(origin,side)[0];waterfall(root,origin,x,side,w,fallMaterial,poolMaterial);}
+    }else if(r>=2.5){
+        shoreBlockout(root,origin);
+        const [x,w]=waterfallSites(origin,1)[0];waterfall(root,origin,x,1,w,fallMaterial,poolMaterial);
     }else{
-        if(Math.abs(Math.round(origin/96))%2===0){sanctuary(root,origin,-12,-88);sanctuary(root,origin,18,94);}
-        for(const side of [-1,1]){const [x,w]=waterfallSites(origin,side)[0];waterfall(root,origin,x,side,w,fallMaterial,poolMaterial);}
+        if(Math.abs(Math.round(origin/96))%2===0){if(floodAt(origin-12)<=0)sanctuary(root,origin,-12,-88);sanctuary(root,origin,18,94);}
+        for(const side of [-1,1]){const [x,w]=waterfallSites(origin,side)[0];if(side<0&&floodAt(origin+x)>0)continue;waterfall(root,origin,x,side,w,fallMaterial,poolMaterial);}
         const crystals=new THREE.Group();root.add(crystals);
         for(let i=0;i<12;i++){const x=(rng()-.5)*84,z=(i%2?1:-1)*(12+rng()*8);mesh(crystals,new THREE.OctahedronGeometry(.4+rng()*.55),M.rune,x,surfaceHeight(origin+x,z)+.3,z,.6,1.5,.6);}
         consolidate(crystals);

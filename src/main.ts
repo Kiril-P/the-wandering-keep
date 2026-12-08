@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCreature, TRAVEL_SPEED } from './creature';
 import { createWorld } from './world';
-import { regionAt } from './world/terrain';
+import { regionAt, shoreFeature } from './world/terrain';
 import { createSettlement } from './settlement';
 import { createGameUI } from './game-ui';
 import { deserialize, freshState, regionIndex, serialize, tick, production, type GameState } from './game';
@@ -54,6 +54,15 @@ function boot() {
             state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }];
             if (scenario === 'full-valley') state.buildings.push({id:17,kind:'garden',pad:5,level:3},{id:18,kind:'watchtower',pad:8,level:3});
         }
+    }
+    // Chapter 2 layout blockout (development only): the Glass Shore with a finished chapter 1 settlement.
+    const shoreBlockout = sandbox && params.get('scenario') === 'shore';
+    if (shoreBlockout) {
+        shoreFeature.enabled = true;
+        state = freshState(); state.keepLevel = 3; state.expansions = 2; state.creatureLevel = 2; state.beacon = true; state.elapsed = 1400; state.beaconAt = 1200; state.nextId = 100;
+        state.distance = Number(params.get('routeDistance')) || 1140;
+        state.resources = { stone: 900, essence: 300, runes: 160 };
+        state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }, { id: 17, kind: 'garden', pad: 5, level: 3 }, { id: 18, kind: 'watchtower', pad: 8, level: 3 }];
     }
     if(sandbox && params.get('scenario') === 'starved') {
         state = freshState();state.keepLevel=2;state.expansions=1;state.nextId=20;
@@ -140,6 +149,17 @@ function boot() {
     scene.add(creature.root);
     const world = createWorld(scene,{density:innerWidth<800?.6:1});
     const settlement = createSettlement(creature.body, scene, creature.castle.root, creature.castle.setLevel);
+    if (shoreBlockout) {
+        // Grey stand-ins: the Glass Kiln at the rear of the platform, the Wayfinder Lens stages on the beacon.
+        const grey = new THREE.MeshStandardMaterial({ color: 0xa0a0a0, roughness: .85 }), stand = new THREE.Group();
+        stand.name = 'Chapter 2 settlement blockout'; settlement.root.add(stand);
+        const kiln = new THREE.Mesh(new THREE.CylinderGeometry(.55, .7, 1.3, 10), grey); kiln.position.set(3.05, 5.05, -.2); stand.add(kiln);
+        const flue = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 1.1, 8), grey); flue.position.set(3.2, 6.2, -.35); stand.add(flue);
+        const stage = params.get('lens') ? Math.min(3, Math.max(0, Math.round(Number(params.get('lens')) || 0))) : 3;
+        if (stage >= 1) { const frame = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 32), grey); frame.position.set(-2.75, 6.25, 0); stand.add(frame); }
+        if (stage >= 2) { const lens = new THREE.Mesh(new THREE.CylinderGeometry(.68, .68, .08, 32), new THREE.MeshStandardMaterial({ color: 0xc8e6e0, transparent: true, opacity: .55 })); lens.position.set(-2.75, 6.25, 0); lens.rotation.x = Math.PI / 2; stand.add(lens); }
+        if (stage >= 3) { const beam = new THREE.Mesh(new THREE.ConeGeometry(2.5, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .18, depthWrite: false })); beam.position.set(-2.75, 6.25, -20); beam.rotation.x = Math.PI / 2; stand.add(beam); }
+    }
     const shadowCanvas = document.createElement('canvas');
     shadowCanvas.width = 128;
     shadowCanvas.height = 128;

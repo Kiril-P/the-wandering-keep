@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../art';
-import { regionAt, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
+import { regionAt, shoreFeature, SEA_LINE, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
 export function waterMaterial(time:{value:number},night:{value:number},falls=false) {
     return new THREE.ShaderMaterial({
         uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:time,uNight:night,uFalls:{value:falls?1:0}},
@@ -16,6 +16,8 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
         fragmentShader:`uniform float uTime;uniform float uNight;uniform float uFalls;varying vec2 vUv;varying vec3 vWorld;varying vec3 vSurfaceNormal; varying float vDepth; varying float vRegion;
         // Regional palettes: jade March water, silt-green canyon oasis, slate-silver highland lakes.
         vec3 region3(vec3 a,vec3 b,vec3 c){return mix(mix(a,b,clamp(vRegion,0.,1.)),c,clamp(vRegion-1.,0.,1.));}
+        // The Glass Shore's clear teal water.
+        vec3 region4(vec3 a,vec3 b,vec3 c,vec3 d){return mix(region3(a,b,c),d,clamp(vRegion-2.,0.,1.));}
         #include <fog_pars_fragment>
         void main(){
           if(uFalls>.5 && abs(vUv.x-.5)>.49-.018*sin(vUv.y*115.+uTime*1.5)) discard;
@@ -24,20 +26,20 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
           vec3 eye=normalize(cameraPosition-vWorld);
           float glint=pow(max(0.,dot(n,normalize(eye+vec3(-.4,.8,.3)))),130.);
           float shore=1.-smoothstep(.05,1.7,vDepth);
-          vec3 deep=region3(vec3(.035,.165,.15),vec3(.05,.19,.17),vec3(.045,.115,.16));
-          vec3 shallow=region3(vec3(.19,.37,.26),vec3(.40,.41,.25),vec3(.29,.38,.41));
+          vec3 deep=region4(vec3(.035,.165,.15),vec3(.05,.19,.17),vec3(.045,.115,.16),vec3(.03,.16,.20));
+          vec3 shallow=region4(vec3(.19,.37,.26),vec3(.40,.41,.25),vec3(.29,.38,.41),vec3(.30,.52,.48));
           vec3 water=mix(deep,shallow,shore*.75+.12+.07*wave);
           water=mix(water,vec3(.035,.12,.19),uNight*.9);
-          water=mix(water,mix(region3(vec3(.31,.45,.44),vec3(.42,.50,.46),vec3(.44,.52,.58)),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
+          water=mix(water,mix(region4(vec3(.31,.45,.44),vec3(.42,.50,.46),vec3(.44,.52,.58),vec3(.40,.56,.56)),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
           water+=vec3(.9,.87,.62)*glint*.35;
-          water=mix(water,mix(region3(vec3(.60,.70,.55),vec3(.74,.68,.52),vec3(.60,.68,.70)),vec3(.3,.42,.5),uNight),shore*.22);
+          water=mix(water,mix(region4(vec3(.60,.70,.55),vec3(.74,.68,.52),vec3(.60,.68,.70),vec3(.70,.80,.72)),vec3(.3,.42,.5),uNight),shore*.22);
           // A thin, slowly lapping line where the water meets the bank.
           float lap=smoothstep(.02,.16,vDepth)*(1.-smoothstep(.16,.55+.12*sin(vWorld.x*.9+uTime*.8),vDepth));
           water=mix(water,mix(vec3(.86,.88,.80),vec3(.42,.55,.62),uNight),lap*(.42+.18*sin(vWorld.x*2.3-uTime*1.3))*(1.-uFalls));
           float streak=smoothstep(.2,.9,sin(vUv.x*110.+sin(vUv.x*43.)*2.+sin(vUv.y*18.-uTime*4.)*.15)*.5+.5);
           float flow=sin(vUv.y*150.-uTime*10.+vUv.x*13.)*.5+.5;
           vec3 cascade=mix(vec3(.06,.34,.33),vec3(.58,.82,.77),.20+streak*.29+flow*.12);
-          cascade=mix(cascade,cascade*region3(vec3(1.),vec3(1.06,.98,.86),vec3(.9,.96,1.06)),.8);
+          cascade=mix(cascade,cascade*region4(vec3(1.),vec3(1.06,.98,.86),vec3(.9,.96,1.06),vec3(.95,1.02,1.)),.8);
           cascade=mix(cascade,cascade*vec3(.58,.75,1.),uNight*.7);
           float bodyShade=.70+.30*abs(dot(normalize(vSurfaceNormal),normalize(vec3(-.4,.8,.3))));
           cascade*=bodyShade;
@@ -72,10 +74,11 @@ export function ribbon(points:THREE.Vector3[],width:number,material:THREE.Materi
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(p.length/3).fill(2),1));regionAttribute(g,region);g.computeVertexNormals();
     const m=new THREE.Mesh(g,material);m.name=vertical?'Terraced waterfall':'Valley river';return m;
 }
-export function riverSurface(origin:number,side:number,material:THREE.Material) {
+export function riverSurface(origin:number,side:number,material:THREE.Material,from=-SECTION_SIZE/2,to=SECTION_SIZE/2) {
     const p:number[]=[],uv:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],columns=25;
-    for(let i=0;i<=TERRAIN_SEGMENTS;i++) {
-        const x=-SECTION_SIZE/2+i/TERRAIN_SEGMENTS*SECTION_SIZE,gx=origin+x,profile=riverProfile(gx,side);
+    const rows=Math.max(1,Math.round((to-from)/SECTION_SIZE*TERRAIN_SEGMENTS));
+    for(let i=0;i<=rows;i++) {
+        const x=from+i/rows*(to-from),gx=origin+x,profile=riverProfile(gx,side);
         for(let j=0;j<columns;j++) {
             const u=j/(columns-1),cross=u*2-1;
             // Extra width is buried beneath the bank. The terrain silhouette,
@@ -85,7 +88,7 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
             p.push(x,WATER_LEVEL,z);uv.push(u,gx/14);
             // Signed (floored) depth, so interpolation crosses zero where the bank meets the water.
             depth.push(Math.max(-1.5,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
-            if(i<TERRAIN_SEGMENTS&&j<columns-1){const a=i*columns+j;
+            if(i<rows&&j<columns-1){const a=i*columns+j;
                 if(side<0)index.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);
                 else index.push(a,a+1,a+columns,a+1,a+columns+1,a+columns);
             }
@@ -96,8 +99,29 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
     g.setIndex(index);g.computeVertexNormals();
     const water=new THREE.Mesh(g,material);water.name='Valley river';water.userData.columns=columns;return water;
 }
+/** Open water filling the flooded camera-side valley (side -1) on the Glass Shore. */
+export function seaSurface(origin:number,material:THREE.Material,from=-SECTION_SIZE/2,to=SECTION_SIZE/2) {
+    const p:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],zs=[14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,52,56,64,72,96,130,180,250,340,440],columns=zs.length,rows=Math.max(2,Math.round((to-from)/1.5)+1);
+    for(let i=0;i<rows;i++) {
+        const x=from+i/(rows-1)*(to-from),gx=origin+x;
+        for(let j=0;j<columns;j++) {
+            const z=-zs[j];p.push(x,WATER_LEVEL-.03,z);
+            depth.push(Math.max(-1.5,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
+            if(i<rows-1&&j<columns-1){const a=i*columns+j;index.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);}
+        }
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));
+    g.setAttribute('aDepth',new THREE.Float32BufferAttribute(depth,1));g.setAttribute('aRegion',new THREE.Float32BufferAttribute(region,1));
+    g.setIndex(index);g.computeVertexNormals();
+    const sea=new THREE.Mesh(g,material);sea.name='Glass Shore sea';return sea;
+}
 export function rivers(root:THREE.Group,origin:number,material:THREE.Material){
-    for(const side of [-1,1])root.add(riverSurface(origin,side,material));
+    // The sea replaces the camera-side river exactly where the shore begins, so the two never overlap.
+    const half=SECTION_SIZE/2,split=shoreFeature.enabled?THREE.MathUtils.clamp(-SEA_LINE-origin,-half,half):-half;
+    root.add(riverSurface(origin,1,material));
+    if(split<half)root.add(riverSurface(origin,-1,material,split,half));
+    if(split>-half)root.add(seaSurface(origin,material,-half,split));
 }
 const effectLibrary = new WeakMap<THREE.Material,{foam:THREE.ShaderMaterial;spray:THREE.ShaderMaterial}>();
 function effects(material:THREE.Material) {

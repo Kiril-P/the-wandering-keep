@@ -2,9 +2,22 @@ import { journeyAt } from './journey';
 import * as THREE from 'three';
 export const SECTION_SIZE = 96;
 export const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export const regionAt = (x: number) => smooth(100, 200, -x) + smooth(330, 450, -x);
-export function blendColor(a: number, b: number, c: number, region: number) {
-    return new THREE.Color(a).lerp(new THREE.Color(b), Math.min(1, region)).lerp(new THREE.Color(c), Math.max(0, region - 1));
+// Chapter 2's Glass Shore. Enabled only for the development blockout until it is built.
+export const shoreFeature = { enabled: false };
+export const SHORE_START = 1050, SHORE_END = 1170;
+export const shoreAt = (x: number) => shoreFeature.enabled ? smooth(SHORE_START, SHORE_END, -x) : 0;
+// The camera-side valley floods over a short stretch; the sea surface starts halfway along it.
+// Every sea-related rule (terrain, water, cliffs, mountains, waterfalls, plants) uses this one line.
+export const FLOOD_RAMP = 40, SEA_LINE = SHORE_START + FLOOD_RAMP / 2;
+export const floodAt = (x: number) => shoreFeature.enabled ? smooth(SHORE_START, SHORE_START + FLOOD_RAMP, -x) : 0;
+export const seaAt = (x: number) => shoreFeature.enabled && -x >= SEA_LINE;
+export const regionAt = (x: number) => smooth(100, 200, -x) + smooth(330, 450, -x) + shoreAt(x);
+const SHORE_SAND = new THREE.Color(0xcfc6a8);
+export function blendColor(a: number, b: number, c: number, region: number, d?: number) {
+    const color = new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(region, 0, 1)).lerp(new THREE.Color(c), THREE.MathUtils.clamp(region - 1, 0, 1));
+    if (region <= 2) return color;
+    const shore = d === undefined ? new THREE.Color(c).lerp(SHORE_SAND, .35) : new THREE.Color(d);
+    return color.lerp(shore, Math.min(1, region - 2));
 }
 export const WATER_LEVEL = -10.5;
 export const TERRAIN_SEGMENTS = 64;
@@ -63,6 +76,13 @@ function baseHeight(x: number, z: number) {
             height=THREE.MathUtils.lerp(bank,height,smooth(beach,beach+5,edge));
         }
     }
+    // On the Glass Shore the valley facing the default camera (side -1) opens into the sea.
+    const sea=side<0?floodAt(x):0;
+    if(sea>0&&a>12) {
+        const profile=riverProfile(x,-1),coast=profile.center-profile.nearWidth;
+        const floor=WATER_LEVEL-1.2-smooth(coast+4,coast+40,a)*2.5+landNoise(x*.05,a*.04)*.5;
+        height=THREE.MathUtils.lerp(height,Math.min(height,floor),sea*smooth(coast-6,coast+2,a));
+    }
     return height;
 }
 export function sourceLevel(x:number,z:number){return baseHeight(x,z)+.12;}
@@ -99,16 +119,16 @@ export function createTerrain(origin: number, material: THREE.Material) {
         const dx=(surfaceHeight(gx+.3,z)-surfaceHeight(gx-.3,z))/.6;
         const length=Math.hypot(dx,1,dz);normals.push(-dx/length,1/length,-dz/length);
         const slope = Math.hypot(dx,dz);
-        const grass = blendColor(0x6f9659,0xbb925c,0x586d7d,r);
-        const cliff = blendColor(0x576e68,0xb67550,0x586b7e,r);
+        const grass = blendColor(0x6f9659,0xbb925c,0x586d7d,r,0x9aa88a);
+        const cliff = blendColor(0x576e68,0xb67550,0x586b7e,r,0x77707e);
         const color = grass.lerp(cliff,smooth(.45,2,slope));
         if(Math.abs(z)>5&&Math.abs(z)<85) {
             const river=riverProfile(gx,Math.sign(z)),delta=Math.abs(z)-river.center;
             const edge=Math.abs(delta)-(delta<0?river.nearWidth:river.farWidth);
             const beach=delta<0?river.nearBeach:river.farBeach;
-            const sand=blendColor(0xb5b38a,0xccab7d,0x9caeaa,r);
-            const wet=blendColor(0x596f60,0x8b8063,0x526e7d,r);
-            const bed=blendColor(0x527b65,0x83856a,0x526f80,r);
+            const sand=blendColor(0xb5b38a,0xccab7d,0x9caeaa,r,0xd9d1b4);
+            const wet=blendColor(0x596f60,0x8b8063,0x526e7d,r,0x9c9a86);
+            const bed=blendColor(0x527b65,0x83856a,0x526f80,r,0x8f9c8c);
             if(edge<0)color.copy(bed).lerp(wet,smooth(-1.8,0,edge));
             else color.lerp(wet.lerp(sand,smooth(0,1.4,edge)),1-smooth(beach*.7,beach+2,edge));
         }
@@ -118,7 +138,7 @@ export function createTerrain(origin: number, material: THREE.Material) {
             // Grass reclaims patches of the path; trodden lanes are darker than the crown.
             const reclaimed=smooth(.25,.75,landNoise(gx*.085,z*.45+57))*.55;
             const wear=(1-smooth(ragged-.55,ragged+.65,offset))*(1-reclaimed);
-            const earth=blendColor(0xb7a680,0xc2a17a,0x889d97,r);
+            const earth=blendColor(0xb7a680,0xc2a17a,0x889d97,r,0xc9bea0);
             const lane=1-Math.abs(offset-1.15)/.95;
             earth.multiplyScalar(.97+landNoise(gx*.12,z*.7)*.07-Math.max(0,lane)*.07+landNoise(gx*.045,59)*.04);
             color.lerp(earth,wear);
