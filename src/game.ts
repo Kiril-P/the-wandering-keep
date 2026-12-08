@@ -32,11 +32,13 @@ export interface GameState {
     kilnLevel: number;
     lensStage: number;
     lensAt: number;
+    /** The player banked the kiln: it stops drawing stone and runestones until relit. */
+    kilnBanked: boolean;
     settings: {
         reducedMotion: boolean;
     };
 }
-export const freshState = (): GameState => ({ version: 1, resources: { stone: 0, essence: 0, runes: 0, moonglass: 0 }, chapter: 1, chapter2At: 0, kilnLevel: 0, lensStage: 0, lensAt: 0, buildings: [], keepLevel: 1, expansions: 0, creatureLevel: 1, distance: 0, elapsed: 0, nextId: 3, beacon: false, beaconAt: 0, outcrops: [{ id: 1, born: 0, hits: 6, side: 1 }, { id: 2, born: -3, hits: 6, side: -1 }], spawnClock: 0, totalGathered: 0, settings: { reducedMotion: false } });
+export const freshState = (): GameState => ({ version: 1, resources: { stone: 0, essence: 0, runes: 0, moonglass: 0 }, chapter: 1, chapter2At: 0, kilnLevel: 0, lensStage: 0, lensAt: 0, kilnBanked: false, buildings: [], keepLevel: 1, expansions: 0, creatureLevel: 1, distance: 0, elapsed: 0, nextId: 3, beacon: false, beaconAt: 0, outcrops: [{ id: 1, born: 0, hits: 6, side: 1 }, { id: 2, born: -3, hits: 6, side: -1 }], spawnClock: 0, totalGathered: 0, settings: { reducedMotion: false } });
 export const regionIndex = (s: GameState) => s.distance >= REGIONS[3].distance ? 3 : s.distance >= REGIONS[2].distance ? 2 : s.distance >= REGIONS[1].distance ? 1 : 0;
 export const capacity = (s: GameState) => 3 + s.expansions * 3;
 export const afford = (s: GameState, c: Cost) => RESOURCES.every(r => (s.resources[r] || 0) + 1e-8 >= (c[r] || 0));
@@ -65,7 +67,8 @@ export function production(s: GameState, dt = .1) {
         buildings.set(b.id, { rate, capacity, missing, status: missing.length ? (rate < 1e-7 ? 'Waiting for ' : 'Limited by ') + missing.join(' and ') : 'Producing' });
     }
     let kiln: { rate: number; capacity: number; missing: (keyof Stock)[]; status: string } | null = null;
-    if (s.kilnLevel > 0) {
+    if (s.kilnLevel > 0 && s.kilnBanked) kiln = { rate: 0, capacity: kilnRate(s), missing: [], status: 'Banked · runestones kept' };
+    else if (s.kilnLevel > 0) {
         const capacity = kilnRate(s), missing = RESOURCES.filter(r => KILN.recipe[r] && stock[r] + 1e-8 < KILN.recipe[r]! * capacity * dt);
         let amount = capacity * dt;
         for (const r of RESOURCES) if (KILN.recipe[r]) amount = Math.min(amount, stock[r] / KILN.recipe[r]!);
@@ -103,7 +106,7 @@ export function tick(s: GameState, dt: number) {
         s.resources.runes += output;
     }
     // The kiln runs after forges, so runestones go to forges' output first and the kiln takes what remains.
-    if (s.kilnLevel > 0) {
+    if (s.kilnLevel > 0 && !s.kilnBanked) {
         let output = kilnRate(s) * dt;
         for (const r of RESOURCES) { const input = KILN.recipe[r] || 0; if (input) output = Math.min(output, s.resources[r] / input); }
         for (const r of RESOURCES) s.resources[r] = Math.max(0, s.resources[r] - (KILN.recipe[r] || 0) * output);
@@ -175,6 +178,8 @@ export function lensReason(s: GameState) { if (s.chapter < 2)
     return 'Light the Crown Beacon first'; if (s.lensStage === 3)
     return 'The Wayfinder is turned to the sea'; if (s.lensStage === 2 && regionIndex(s) < SHORE_REGION)
     return 'Reach the Glass Shore'; return afford(s, LENS_STAGES[s.lensStage].cost) ? '' : 'Gather more resources'; }
+export function toggleKiln(s: GameState) { if (!s.kilnLevel)
+    return false; s.kilnBanked = !s.kilnBanked; return true; }
 export function advanceLens(s: GameState) { if (lensReason(s))
     return false; spend(s, LENS_STAGES[s.lensStage].cost); s.lensStage++; if (s.lensStage === 3)
     s.lensAt = s.elapsed; return true; }
@@ -224,7 +229,7 @@ export function deserialize(raw: string | null): GameState | null {
         // Saves from before chapter 2 have no chapter fields; they load as chapter 1.
         if (s && typeof s === 'object') {
             if (s.resources && typeof s.resources === 'object' && s.resources.moonglass === undefined) s.resources.moonglass = 0;
-            s.chapter ??= 1; s.chapter2At ??= 0; s.kilnLevel ??= 0; s.lensStage ??= 0; s.lensAt ??= 0;
+            s.chapter ??= 1; s.chapter2At ??= 0; s.kilnLevel ??= 0; s.lensStage ??= 0; s.lensAt ??= 0; s.kilnBanked ??= false;
         }
         const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
         const integer = (v: unknown, min: number, max: number) => finite(v) && Number.isInteger(v) && Number(v) >= min && Number(v) <= max;
@@ -240,7 +245,7 @@ export function deserialize(raw: string | null): GameState | null {
             return null;
         if (s.beacon && (s.keepLevel !== 3 || s.expansions !== 2 || regionIndex(s) < 2))
             return null;
-        if ((s.chapter !== 1 && s.chapter !== 2) || !integer(s.kilnLevel, 0, 3) || !integer(s.lensStage, 0, 3) || ![s.chapter2At, s.lensAt].every(finite))
+        if ((s.chapter !== 1 && s.chapter !== 2) || !integer(s.kilnLevel, 0, 3) || !integer(s.lensStage, 0, 3) || typeof s.kilnBanked !== 'boolean' || ![s.chapter2At, s.lensAt].every(finite))
             return null;
         if (s.chapter === 1 && (s.kilnLevel > 0 || s.lensStage > 0))
             return null;

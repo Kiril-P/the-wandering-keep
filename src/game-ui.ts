@@ -1,5 +1,5 @@
 import { BEACON_COST, BUILDINGS, CREATURE_COST, EXPANSION_COSTS, KEEP_COSTS, KILN, LABELS, LENS_STAGES, REGIONS, RESOURCES, type BuildingKind, type Cost, type Resource } from './balance';
-import { production, activateBeacon, awaken, beaconReason, bonus, build, buildReason, capacity, creatureReason, expand, expansionReason, gather, keepReason, netRates, objective, refundFor, regionIndex, removeBuilding, upgradeBuilding, upgradeKeep, afford, startChapter2, kilnReason, upgradeKiln, lensReason, advanceLens, seaGlass, type GameState } from './game';
+import { production, activateBeacon, awaken, beaconReason, bonus, build, buildReason, capacity, creatureReason, expand, expansionReason, gather, keepReason, netRates, objective, refundFor, regionIndex, removeBuilding, upgradeBuilding, upgradeKeep, afford, startChapter2, kilnReason, upgradeKiln, toggleKiln, lensReason, advanceLens, seaGlass, type GameState } from './game';
 import type { Pick } from './settlement';
 import type { GameAudio } from './audio/soundscape';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -136,6 +136,8 @@ export function createGameUI(get: () => GameState, callbacks: {
             beginChapter2();
         if (action === 'kiln')
             commit(() => upgradeKiln(s), s.kilnLevel === 0 ? 'The Glass Kiln is lit. Moonglass will follow.' : `Glass Kiln upgraded to level ${s.kilnLevel + 1}.`);
+        if (action === 'kiln-bank')
+            commit(() => toggleKiln(s), s.kilnBanked ? 'The kiln is banked. Runestones stay in store.' : 'The kiln is relit.');
         if (action === 'lens') {
             const stage = s.lensStage;
             if (commit(() => advanceLens(s), ['The Wayfinder frame is raised.', 'The moonglass lens is set.', 'The Wayfinder turns toward the sea!'][stage])) {
@@ -211,7 +213,7 @@ export function createGameUI(get: () => GameState, callbacks: {
         if (s.chapter < 2) return `<div class="chapter2-actions"><div class="eyebrow">CHAPTER 2</div><button class="upgrade" data-action="chapter2"><span>◈ Follow the answering light</span><small>Begin the second chapter</small></button></div>`;
         const kiln = production(s).kiln, kilnCost = KILN.costs[s.kilnLevel], stage = LENS_STAGES[s.lensStage];
         const kilnLine = s.kilnLevel ? `<div class="machine-status ${kiln?.status === 'Firing' ? 'active' : ''}">● Glass Kiln ${s.kilnLevel} / 3 · ${callbacks.paused() ? 'Journey paused' : kiln?.status} · ${(callbacks.paused() ? 0 : kiln?.rate ?? 0).toFixed(2)} / ${(kiln?.capacity ?? 0).toFixed(2)} moonglass/s</div>` : '';
-        return `<div class="chapter2-actions"><div class="eyebrow">CHAPTER 2 · THE GLASS SHORE</div>${kilnLine}${button(s.kilnLevel === 3 ? 'Glass Kiln fully upgraded' : s.kilnLevel === 0 ? '◈ Fit the Glass Kiln' : `Upgrade the Glass Kiln → ${s.kilnLevel + 1}`, 'kiln', kilnReason(s), s.kilnLevel < 3 ? kilnCost : undefined)}${s.lensStage >= 3 ? button('View your second chapter', 'summary2', '') : button(`✧ Wayfinder ${s.lensStage + 1} / 3 · ${stage.name}`, 'lens', lensReason(s), stage.cost)}</div>`;
+        return `<div class="chapter2-actions"><div class="eyebrow">CHAPTER 2 · THE GLASS SHORE</div>${kilnLine}${s.kilnLevel ? `<button class="text-button kiln-bank" data-action="kiln-bank" title="${s.kilnBanked ? 'Start making moonglass again' : 'Pause the kiln so forges can save runestones'}">${s.kilnBanked ? 'Relight the kiln' : 'Bank the kiln · save runestones'}</button>` : ''}${button(s.kilnLevel === 3 ? 'Glass Kiln fully upgraded' : s.kilnLevel === 0 ? '◈ Fit the Glass Kiln' : `Upgrade the Glass Kiln → ${s.kilnLevel + 1}`, 'kiln', kilnReason(s), s.kilnLevel < 3 ? kilnCost : undefined)}${s.lensStage >= 3 ? button('View your second chapter', 'summary2', '') : button(`✧ Wayfinder ${s.lensStage + 1} / 3 · ${stage.name}`, 'lens', lensReason(s), stage.cost)}</div>`;
     }
     function button(label: string, action: string, reason: string, cost?: Cost) { return `<button class="upgrade" data-action="${action}" ${reason ? 'disabled' : ''} title="${reason || label}"><span>${label}</span><small>${cost ? costText(cost) : ''}</small>${reason && reason !== label ? `<em>${reason}</em>` : ''}</button>`; }
     function render() {
@@ -224,7 +226,7 @@ export function createGameUI(get: () => GameState, callbacks: {
         const supply = !stopped && missing.length ? `Forges ${forgesStalled ? "waiting for" : "limited by"} ${missing.join(" and ")}` : "";
         const kilnMissing = !stopped && flow.kiln?.missing.length ? flow.kiln.missing : [], kilnStalled = (flow.kiln?.rate ?? 0) < 1e-7;
         const kilnRunes = !stopped && flow.kiln ? flow.kiln.rate * (KILN.recipe.runes ?? 0) : 0;
-        const runeTitle = supply || (kilnRunes > 1e-7 ? `The Glass Kiln uses ${kilnRunes.toFixed(2)} runestones/s. More forges leave runestones for the lens.` : LABELS.runes);
+        const runeTitle = supply || (kilnRunes > 1e-7 ? `The Glass Kiln uses ${kilnRunes.toFixed(2)} runestones/s. Bank it in the Keep panel, or add forges, to save runestones.` : LABELS.runes);
         setHTML($('resources'), shownResources(s).map(r => r === 'moonglass' ? `<div class="resource moonglass" title="${kilnMissing.length ? `Kiln ${kilnStalled ? 'waiting for' : 'limited by'} ${kilnMissing.join(' and ')}` : seaGlass(s) ? 'Moonglass · sea-glass outcrops add more' : LABELS[r]}"><span class="resource-icon">◈</span><div><span>${LABELS[r]}</span><b>${fmt(s.resources[r])}</b></div><small>${kilnMissing.length ? `<span class="supply-hint">${kilnStalled ? 'Needs' : 'Low'} ${kilnMissing.join(' + ')}</span>` : `+${rates[r].toFixed(2)}/s`}</small></div>` : `<div class="resource ${r}" title="${r === 'runes' ? runeTitle : LABELS[r]}"><span class="resource-icon">${ICONS[r]}</span><div><span>${LABELS[r]}</span><b>${fmt(s.resources[r])}</b></div><small class="${rates[r] < 0 ? 'negative' : ''}">${r === 'runes' && supply ? `<span class="supply-hint">${forgesStalled ? 'Needs ' : 'Low '}${missing.join(' + ')}</span>` : r === 'runes' && kilnRunes > 1e-7 && rates.runes < .05 ? `<span class="supply-hint">Kiln uses ${kilnRunes.toFixed(2)}/s</span>` : `${rates[r] >= 0 ? '+' : ''}${rates[r].toFixed(2)}/s`}</small></div>`).join(''));
         setHTML($('objective'), `<span>Next</span> ${q.title} <span aria-hidden="true">↗</span>`);
         $<HTMLButtonElement>('gather').disabled = s.outcrops.length === 0;

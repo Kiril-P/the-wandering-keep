@@ -36,6 +36,11 @@ test('The kiln conserves inputs, runs after forges, and reports its own status',
  const p=lit();game.startChapter2(p);p.kilnLevel=2;p.resources={stone:500,essence:0,runes:500,moonglass:0};
  const preview=game.production(p).rates.moonglass;const before=p.resources.moonglass;game.tick(p,.1);assert.ok(Math.abs((p.resources.moonglass-before)/.1-preview)<1e-9,'preview matches the simulated tick');
 });
+test('A banked kiln keeps its inputs and can be relit',()=>{
+ const s=lit();game.startChapter2(s);assert.equal(game.toggleKiln(s),false,'no kiln yet');s.kilnLevel=2;s.resources={stone:50,essence:0,runes:10,moonglass:0};
+ assert.equal(game.toggleKiln(s),true);advance(s,10);assert.equal(s.resources.runes,10);assert.equal(s.resources.moonglass,0);assert.match(game.production(s).kiln.status,/Banked/);
+ assert.deepEqual(game.deserialize(game.serialize(s)),s);game.toggleKiln(s);advance(s,1);assert.ok(s.resources.moonglass>0);
+});
 test('Lens stages spend their costs in order and the last one needs the Glass Shore',()=>{
  const s=lit();game.startChapter2(s);s.resources={stone:9999,essence:9999,runes:9999,moonglass:9999};
  assert.equal(game.advanceLens(s),true);assert.equal(game.advanceLens(s),true);assert.equal(s.lensStage,2);

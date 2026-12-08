@@ -201,9 +201,10 @@ function boot() {
     } ui?.setSaving(storageOK); }
     let previousKeepLevel = state.keepLevel;
     let previousGathered = state.totalGathered, previousBuildingCount = state.buildings.length, previousBeacon = state.beacon;
-    let previousConstruction = state.keepLevel + state.expansions + state.creatureLevel + state.buildings.reduce((n, b) => n + b.level, 0);
+    const constructionOf = (s: GameState) => s.keepLevel + s.expansions + s.creatureLevel + s.kilnLevel + s.lensStage + s.buildings.reduce((n, b) => n + b.level, 0);
+    let previousConstruction = constructionOf(state);
     function changed() {
-        const construction = state.keepLevel + state.expansions + state.creatureLevel + state.buildings.reduce((n, b) => n + b.level, 0);
+        const construction = constructionOf(state);
         if (state.beacon && !previousBeacon) sound.cue('beacon');
         else if (construction > previousConstruction) { creature.react(1); sound.cue(state.buildings.length > previousBuildingCount ? 'build' : 'upgrade'); }
         else if (state.totalGathered > previousGathered) { creature.react(.45); sound.cue('gather'); }

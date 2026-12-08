@@ -17,7 +17,7 @@ export function createMining(body:THREE.Group,scene:THREE.Scene,getArt:(id:numbe
     function begin(next:number,ray?:THREE.Raycaster){if(phase!=='idle')return false;const art=getArt(next);if(!art)return false;id=next;local.set(0,art.height*.48,.6);precise=false;phase='aiming';if(ray)aim(ray);return true;}
     function release(){if(phase==='aiming'){phase='outbound';t=0;start.copy(anchor);}}
     function cancel(){phase='idle';cargo.visible=false;reticle.visible=false;}
-    return {begin,aim,release,cancel,get aiming(){return phase==='aiming';},get busy(){return phase!=='idle';},get hint(){return phase==='aiming' ? precise?'Seam lined up · release for +3 stone':'Aim at a golden seam · release to strike' : phase==='outbound'?'Pick away…':phase==='returning'?'Reeling in stone':'';},quickStrike(next?:number){if(begin(next??ids()[0]))release();},
+    return {begin,aim,release,cancel,get aiming(){return phase==='aiming';},get busy(){return phase!=='idle';},get hint(){return phase==='aiming' ? precise?(getArt(id)?.seaGlass?'Seam lined up · release for +3 stone · +2 ◈':'Seam lined up · release for +3 stone'):'Aim at a golden seam · release to strike' : phase==='outbound'?'Pick away…':phase==='returning'?'Reeling in stone':'';},quickStrike(next?:number){if(begin(next??ids()[0]))release();},
         update(dt:number,reduced=false){
             mount.updateWorldMatrix(true,false);mount.getWorldPosition(anchor);anchor.y+=.32;
             const art=getArt(id);if(phase==='aiming'||phase==='outbound'){if(!art){cancel();}else{art.root.updateWorldMatrix(true,false);target.copy(local).applyMatrix4(art.root.matrixWorld);}}
