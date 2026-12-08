@@ -44,6 +44,10 @@ dialog:has(.dialog-close){padding-top:44px}.dialog-close{position:absolute;right
  #resources.four .resource>div>span{font-size:8px;letter-spacing:.4px}
  #resources.four .resource>small{font-size:9.5px}
 }
+@media(min-width:601px) and (max-width:720px){
+ #resources.four .resource-icon{display:none}
+ #resources.four .resource{padding:9px 6px}
+}
 @media(max-width:600px){
  .resource>div{min-width:0}
  .resource>div>span{font-size:8px;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
