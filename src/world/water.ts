@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../art';
-import { regionAt, shoreAt, shoreFeature, SHORE_START, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
+import { regionAt, shoreFeature, SEA_LINE, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
 export function waterMaterial(time:{value:number},night:{value:number},falls=false) {
     return new THREE.ShaderMaterial({
         uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:time,uNight:night,uFalls:{value:falls?1:0}},
@@ -30,16 +30,16 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
           vec3 shallow=region4(vec3(.19,.37,.26),vec3(.40,.41,.25),vec3(.29,.38,.41),vec3(.30,.52,.48));
           vec3 water=mix(deep,shallow,shore*.75+.12+.07*wave);
           water=mix(water,vec3(.035,.12,.19),uNight*.9);
-          water=mix(water,mix(region3(vec3(.31,.45,.44),vec3(.42,.50,.46),vec3(.44,.52,.58)),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
+          water=mix(water,mix(region4(vec3(.31,.45,.44),vec3(.42,.50,.46),vec3(.44,.52,.58),vec3(.40,.56,.56)),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
           water+=vec3(.9,.87,.62)*glint*.35;
-          water=mix(water,mix(region3(vec3(.60,.70,.55),vec3(.74,.68,.52),vec3(.60,.68,.70)),vec3(.3,.42,.5),uNight),shore*.22);
+          water=mix(water,mix(region4(vec3(.60,.70,.55),vec3(.74,.68,.52),vec3(.60,.68,.70),vec3(.70,.80,.72)),vec3(.3,.42,.5),uNight),shore*.22);
           // A thin, slowly lapping line where the water meets the bank.
           float lap=smoothstep(.02,.16,vDepth)*(1.-smoothstep(.16,.55+.12*sin(vWorld.x*.9+uTime*.8),vDepth));
           water=mix(water,mix(vec3(.86,.88,.80),vec3(.42,.55,.62),uNight),lap*(.42+.18*sin(vWorld.x*2.3-uTime*1.3))*(1.-uFalls));
           float streak=smoothstep(.2,.9,sin(vUv.x*110.+sin(vUv.x*43.)*2.+sin(vUv.y*18.-uTime*4.)*.15)*.5+.5);
           float flow=sin(vUv.y*150.-uTime*10.+vUv.x*13.)*.5+.5;
           vec3 cascade=mix(vec3(.06,.34,.33),vec3(.58,.82,.77),.20+streak*.29+flow*.12);
-          cascade=mix(cascade,cascade*region3(vec3(1.),vec3(1.06,.98,.86),vec3(.9,.96,1.06)),.8);
+          cascade=mix(cascade,cascade*region4(vec3(1.),vec3(1.06,.98,.86),vec3(.9,.96,1.06),vec3(.95,1.02,1.)),.8);
           cascade=mix(cascade,cascade*vec3(.58,.75,1.),uNight*.7);
           float bodyShade=.70+.30*abs(dot(normalize(vSurfaceNormal),normalize(vec3(-.4,.8,.3))));
           cascade*=bodyShade;
@@ -101,7 +101,7 @@ export function riverSurface(origin:number,side:number,material:THREE.Material,f
 }
 /** Open water filling the flooded camera-side valley (side -1) on the Glass Shore. */
 export function seaSurface(origin:number,material:THREE.Material,from=-SECTION_SIZE/2,to=SECTION_SIZE/2) {
-    const p:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],zs=[14,18,22,26,30,36,44,56,72,96,130,180,250,340,440],columns=zs.length,rows=Math.max(2,Math.round((to-from)/6)+1);
+    const p:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],zs=[14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,52,56,64,72,96,130,180,250,340,440],columns=zs.length,rows=Math.max(2,Math.round((to-from)/1.5)+1);
     for(let i=0;i<rows;i++) {
         const x=from+i/(rows-1)*(to-from),gx=origin+x;
         for(let j=0;j<columns;j++) {
@@ -118,7 +118,7 @@ export function seaSurface(origin:number,material:THREE.Material,from=-SECTION_S
 }
 export function rivers(root:THREE.Group,origin:number,material:THREE.Material){
     // The sea replaces the camera-side river exactly where the shore begins, so the two never overlap.
-    const half=SECTION_SIZE/2,split=shoreFeature.enabled?THREE.MathUtils.clamp(-SHORE_START-origin,-half,half):-half;
+    const half=SECTION_SIZE/2,split=shoreFeature.enabled?THREE.MathUtils.clamp(-SEA_LINE-origin,-half,half):-half;
     root.add(riverSurface(origin,1,material));
     if(split<half)root.add(riverSurface(origin,-1,material,split,half));
     if(split>-half)root.add(seaSurface(origin,material,-half,split));

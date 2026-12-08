@@ -2,7 +2,7 @@ import { journeyAt } from './journey';
 import * as THREE from 'three';
 import { rand, box, rock, beam, M, consolidate } from '../art';
 import { fracturedRock } from './geology';
-import { blendColor, regionAt, renderedHeight, SECTION_SIZE, waterfallSites, riverProfile, shoreAt, WATER_LEVEL } from './terrain';
+import { blendColor, regionAt, renderedHeight, SECTION_SIZE, waterfallSites, riverProfile, floodAt, WATER_LEVEL } from './terrain';
 export function vegetationLibrary(time: {value:number},feet={value:Array.from({length:6},()=>new THREE.Vector3(1e5,1e5,1e5))}) {
     const wood = new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
     const leaf = new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9});
@@ -88,7 +88,7 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
         trees.push({x,y:renderedHeight(gx,z)-.15,z,s:1.1+rng()*1.6,r:regionAt(gx),angle:rng()*6,kind:i%4===0?2:0});
     }
     // Nothing grows in the Glass Shore sea. Filtering after placement keeps the random sequence unchanged.
-    const keepDry=(list:PlantPlacement[])=>{const dry=list.filter(p=>!(shoreAt(origin+p.x)>0&&p.y<WATER_LEVEL+.05));list.length=0;list.push(...dry);};
+    const keepDry=(list:PlantPlacement[])=>{const dry=list.filter(p=>!(floodAt(origin+p.x)>0&&renderedHeight(origin+p.x,p.z)<WATER_LEVEL+.05));list.length=0;list.push(...dry);};
     keepDry(trees);
     root.userData.obstacles=trees.map(p=>({x:p.x+origin,z:p.z,radius:.3*p.s}));
     root.userData.perches=trees.filter(p=>p.z<0&&Math.abs(p.z)<20&&p.s>1.2).slice(0,4).map(p=>({x:p.x+origin,y:p.y+p.s*3.05,z:p.z}));

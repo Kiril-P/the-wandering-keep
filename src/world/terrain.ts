@@ -6,6 +6,11 @@ export const smooth = (a: number, b: number, x: number) => { const t = THREE.Mat
 export const shoreFeature = { enabled: false };
 export const SHORE_START = 1050, SHORE_END = 1170;
 export const shoreAt = (x: number) => shoreFeature.enabled ? smooth(SHORE_START, SHORE_END, -x) : 0;
+// The camera-side valley floods over a short stretch; the sea surface starts halfway along it.
+// Every sea-related rule (terrain, water, cliffs, mountains, waterfalls, plants) uses this one line.
+export const FLOOD_RAMP = 40, SEA_LINE = SHORE_START + FLOOD_RAMP / 2;
+export const floodAt = (x: number) => shoreFeature.enabled ? smooth(SHORE_START, SHORE_START + FLOOD_RAMP, -x) : 0;
+export const seaAt = (x: number) => shoreFeature.enabled && -x >= SEA_LINE;
 export const regionAt = (x: number) => smooth(100, 200, -x) + smooth(330, 450, -x) + shoreAt(x);
 const SHORE_SAND = new THREE.Color(0xcfc6a8);
 export function blendColor(a: number, b: number, c: number, region: number, d?: number) {
@@ -72,7 +77,7 @@ function baseHeight(x: number, z: number) {
         }
     }
     // On the Glass Shore the valley facing the default camera (side -1) opens into the sea.
-    const sea=side<0?shoreAt(x):0;
+    const sea=side<0?floodAt(x):0;
     if(sea>0&&a>12) {
         const profile=riverProfile(x,-1),coast=profile.center-profile.nearWidth;
         const floor=WATER_LEVEL-1.2-smooth(coast+4,coast+40,a)*2.5+landNoise(x*.05,a*.04)*.5;
