@@ -119,7 +119,7 @@ export function createTerrain(origin: number, material: THREE.Material) {
             const reclaimed=smooth(.25,.75,landNoise(gx*.085,z*.45+57))*.55;
             const wear=(1-smooth(ragged-.55,ragged+.65,offset))*(1-reclaimed);
             const earth=blendColor(0xb7a680,0xc2a17a,0x889d97,r);
-            const lane=1-Math.abs(offset-1.15)/.6;
+            const lane=1-Math.abs(offset-1.15)/.95;
             earth.multiplyScalar(.97+landNoise(gx*.12,z*.7)*.07-Math.max(0,lane)*.07+landNoise(gx*.045,59)*.04);
             color.lerp(earth,wear);
         }
