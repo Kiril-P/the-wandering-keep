@@ -42,7 +42,7 @@ function boot() {
     if (sandbox && params.has('scenario')) {
         state = freshState();
         const scenario = params.get('scenario');
-        if (scenario === 'keep1' || scenario === 'keep2') { state.keepLevel = scenario === 'keep2' ? 2 : 1; state.distance = 160; state.resources = { stone: 2000, essence: 1000, runes: 500 }; }
+        if (scenario === 'keep1' || scenario === 'keep2') { state.keepLevel = scenario === 'keep2' ? 2 : 1; state.distance = 160; state.resources = { stone: 2000, essence: 1000, runes: 500, moonglass: 0 }; }
         if (['settlement','beacon','canyon','highlands','full-valley'].includes(scenario || '')) {
             state.keepLevel = 3;
             state.expansions = 2;
@@ -50,7 +50,7 @@ function boot() {
             state.distance = scenario === 'beacon' ? 389 : scenario === 'highlands' ? 560 : scenario === 'full-valley' ? 0 : scenario === 'canyon' ? 260 : 160;
             state.elapsed = 750;
             state.nextId = 100;
-            state.resources = { stone: 480, essence: 160, runes: 80 };
+            state.resources = { stone: 480, essence: 160, runes: 80, moonglass: 0 };
             state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }];
             if (scenario === 'full-valley') state.buildings.push({id:17,kind:'garden',pad:5,level:3},{id:18,kind:'watchtower',pad:8,level:3});
         }
@@ -61,17 +61,17 @@ function boot() {
         shoreFeature.enabled = true;
         state = freshState(); state.keepLevel = 3; state.expansions = 2; state.creatureLevel = 2; state.beacon = true; state.elapsed = 1400; state.beaconAt = 1200; state.nextId = 100;
         state.distance = Number(params.get('routeDistance')) || 1140;
-        state.resources = { stone: 900, essence: 300, runes: 160 };
+        state.resources = { stone: 900, essence: 300, runes: 160, moonglass: 0 };
         state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }, { id: 17, kind: 'garden', pad: 5, level: 3 }, { id: 18, kind: 'watchtower', pad: 8, level: 3 }];
     }
     if(sandbox && params.get('scenario') === 'starved') {
         state = freshState();state.keepLevel=2;state.expansions=1;state.nextId=20;
         state.buildings=[{id:10,kind:'forge',pad:0,level:3},{id:11,kind:'quarry',pad:1,level:1},{id:12,kind:'forge',pad:2,level:1}];
-        state.resources={stone:100,essence:0,runes:20};
+        state.resources={stone:100,essence:0,runes:20, moonglass: 0 };
     }
     if(sandbox && ['woodland','overlook','encounters'].includes(params.get('scenario')||'')){
         state=freshState();state.distance=params.get('scenario')==='woodland'?110:params.get('scenario')==='overlook'?240:40;
-        state.elapsed=params.get('scenario')==='encounters'?37:0;state.resources={stone:500,essence:200,runes:80};
+        state.elapsed=params.get('scenario')==='encounters'?37:0;state.resources={stone:500,essence:200,runes:80, moonglass: 0 };
     }
     if(sandbox && params.has('routeDistance')) state.distance=Math.max(0,Number(params.get('routeDistance'))||0);
     const environmentOffset=sandbox?Math.max(0,Number(params.get('environmentTime'))||0)-state.elapsed:0;

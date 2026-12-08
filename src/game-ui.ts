@@ -177,7 +177,7 @@ export function createGameUI(get: () => GameState, callbacks: {
     function render() {
         const audioStatus = document.getElementById('audio-status');
         if (audioStatus && audioStatus.textContent !== callbacks.audio.status) audioStatus.textContent = callbacks.audio.status;
-        const s = get(), stopped = callbacks.paused(), flow = production(s), rates = stopped ? {stone:0,essence:0,runes:0} : flow.rates, region = regionIndex(s), q = objective(s);
+        const s = get(), stopped = callbacks.paused(), flow = production(s), rates = stopped ? {stone:0,essence:0,runes:0,moonglass:0} : flow.rates, region = regionIndex(s), q = objective(s);
         const waiting = [...flow.buildings.values()].filter(b => b.missing.length);
         const missing = [...new Set(waiting.flatMap(b => b.missing))];
         const supply = !stopped && missing.length ? `Forges ${rates.runes < 1e-7 ? "waiting for" : "limited by"} ${missing.join(" and ")}` : "";
