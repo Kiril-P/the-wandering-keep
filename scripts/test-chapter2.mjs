@@ -8,8 +8,9 @@ const advance=(s,seconds)=>{for(let i=0;i<Math.round(seconds*10);i++)game.tick(s
 const lit=()=>{const s=game.freshState();s.keepLevel=3;s.expansions=2;s.creatureLevel=2;s.distance=600;s.elapsed=1300;s.beacon=true;s.beaconAt=1200;return s;};
 
 test('Saves from before chapter 2 load as chapter 1, and chapter 2 fields are validated',()=>{
- const old=JSON.parse(game.serialize(lit()));for(const k of ['chapter','chapter2At','kilnLevel','lensStage','lensAt'])delete old[k];delete old.resources.moonglass;
- const loaded=game.deserialize(JSON.stringify(old));assert.ok(loaded);assert.equal(loaded.chapter,1);assert.equal(loaded.resources.moonglass,0);assert.equal(loaded.kilnLevel,0);
+ const old=JSON.parse(game.serialize(lit()));for(const k of ['chapter','chapter2At','kilnLevel','lensStage','lensAt','kilnBanked'])delete old[k];delete old.resources.moonglass;
+ const loaded=game.deserialize(JSON.stringify(old));assert.ok(loaded);assert.equal(loaded.chapter,1);assert.equal(loaded.resources.moonglass,0);assert.equal(loaded.kilnLevel,0);assert.equal(loaded.kilnBanked,false);
+ const banked=lit();game.startChapter2(banked);banked.kilnBanked=true;assert.equal(game.deserialize(game.serialize(banked)),null,'no kiln to bank');
  const far={...lit(),distance:1500};assert.ok(game.deserialize(game.serialize(far)),'a beacon save beyond the highlands stays valid');
  const bad=lit();bad.kilnLevel=1;assert.equal(game.deserialize(game.serialize(bad)),null,'chapter 1 cannot own a kiln');
  const early=lit();early.chapter=2;early.lensStage=3;early.lensAt=1250;assert.equal(game.deserialize(game.serialize(early)),null,'the last lens stage needs the shore');
@@ -38,7 +39,7 @@ test('The kiln conserves inputs, runs after forges, and reports its own status',
 });
 test('A banked kiln keeps its inputs and can be relit',()=>{
  const s=lit();game.startChapter2(s);assert.equal(game.toggleKiln(s),false,'no kiln yet');s.kilnLevel=2;s.resources={stone:50,essence:0,runes:10,moonglass:0};
- assert.equal(game.toggleKiln(s),true);advance(s,10);assert.equal(s.resources.runes,10);assert.equal(s.resources.moonglass,0);assert.match(game.production(s).kiln.status,/Banked/);
+ assert.equal(game.toggleKiln(s),true);advance(s,10);assert.equal(s.resources.runes,10);assert.equal(s.resources.moonglass,0);assert.match(game.production(s).kiln.status,/Banked/);s.lensStage=1;assert.match(game.objective(s).title,/Relight/);
  assert.deepEqual(game.deserialize(game.serialize(s)),s);game.toggleKiln(s);advance(s,1);assert.ok(s.resources.moonglass>0);
 });
 test('Lens stages spend their costs in order and the last one needs the Glass Shore',()=>{
