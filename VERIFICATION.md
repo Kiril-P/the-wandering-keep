@@ -170,3 +170,16 @@ Fresh clone on a Windows 11 laptop (Ryzen 7 4800HS, Radeon integrated graphics),
 - `npx tsc --noEmit`, `npm test` (37 checks, including `scripts/test-chapter2.mjs`: save migration from chapter 1 saves, kiln conservation and ordering, lens stage gating, sea-glass gathering and simulated pacing of about 17 minutes) and `npm run build` pass.
 - Automated UI playthrough from `?sandbox=1&scenario=chapter2&testSpeed=60`: start card → kiln 1–3 → lens 1–3 → completion dialog, no console errors.
 - Visual checks on `scenario=shore` with `lens=3&kiln=3`: desktop day and rainy night, the Meet Morrow camera, the Keep panel, and a 390×844 portrait phone with four resources in the bar.
+
+## Polish pass — 8 December 2026
+
+![Phone before and after: 360×640 chapter 2, 390×844 chapter 1](docs/media/polish-phone-before-after.jpg)
+
+- **Readability.** Nothing the player has to read is below 9px on desktop. Resource labels went from 7px to 9px, rates to 10.5px, the objective to 12px, and build cards to 12px/10.5px. On phones, labels went from 6px to 8px and rates from 8px to 9.5px. With four resources on a phone, the bar drops its icons, so labels and numbers stay on one line down to 360px.
+- **Feedback.** When no outcrop is in reach, the disabled Gather button says "soon" instead of promising "+2 stone".
+- **Performance**, measured with headless Chrome on the AsusRog iGPU (Radeon, ANGLE D3D11):
+  - Full valley: 7–11 ms per frame. Glass Shore at lens 3: 7–9 ms. Draw calls: about 770 on desktop and 650 on a phone.
+  - The shadow pass costs about 1–1.5 ms. Updating it every other frame on phones saved too little to justify shadow lag, so that change was not kept.
+  - The 23 ms figure from the health check was taken under heavy machine load.
+  - About 300 of the draw calls come from the nine settlement buildings, which are built from many small meshes. Merging static parts per material is the next real performance step. It needs care around animated parts and is left for a later pass.
+- **Checks.** tsc, `npm test` (38 checks) and the build pass. The chapter 2 UI bot and the persistence/phone checks pass, with no horizontal overflow and no console errors.

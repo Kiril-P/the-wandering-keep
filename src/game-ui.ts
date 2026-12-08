@@ -231,7 +231,7 @@ export function createGameUI(get: () => GameState, callbacks: {
         setHTML($('objective'), `<span>Next</span> ${q.title} <span aria-hidden="true">↗</span>`);
         $<HTMLButtonElement>('gather').disabled = s.outcrops.length === 0;
         $('gather').title = s.outcrops.length ? (seaGlass(s) ? 'Launch pick for 2 stone and 1 moonglass (E). Golden seams give 3 stone and 2 moonglass.' : 'Launch pick for 2 stone (E). Hold a rock and aim at a golden seam for 3.') : 'More outcrops are coming along the road';
-        setHTML($('gather').querySelector('span')!, seaGlass(s) ? '+2 stone · +1 ◈' : '+2 stone');
+        setHTML($('gather').querySelector('span')!, !s.outcrops.length ? 'soon' : seaGlass(s) ? '+2 stone · +1 ◈' : '+2 stone');
         $('resources').classList.toggle('four', s.chapter >= 2);
         $('build-tray').hidden = !buildOpen;
         $('inspector').hidden = selected === null;
