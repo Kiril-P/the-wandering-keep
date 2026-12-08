@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../art';
-import { regionAt, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
+import { regionAt, shoreAt, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
 export function waterMaterial(time:{value:number},night:{value:number},falls=false) {
     return new THREE.ShaderMaterial({
         uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:time,uNight:night,uFalls:{value:falls?1:0}},
@@ -16,6 +16,8 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
         fragmentShader:`uniform float uTime;uniform float uNight;uniform float uFalls;varying vec2 vUv;varying vec3 vWorld;varying vec3 vSurfaceNormal; varying float vDepth; varying float vRegion;
         // Regional palettes: jade March water, silt-green canyon oasis, slate-silver highland lakes.
         vec3 region3(vec3 a,vec3 b,vec3 c){return mix(mix(a,b,clamp(vRegion,0.,1.)),c,clamp(vRegion-1.,0.,1.));}
+        // The Glass Shore's clear teal water.
+        vec3 region4(vec3 a,vec3 b,vec3 c,vec3 d){return mix(region3(a,b,c),d,clamp(vRegion-2.,0.,1.));}
         #include <fog_pars_fragment>
         void main(){
           if(uFalls>.5 && abs(vUv.x-.5)>.49-.018*sin(vUv.y*115.+uTime*1.5)) discard;
@@ -24,8 +26,8 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
           vec3 eye=normalize(cameraPosition-vWorld);
           float glint=pow(max(0.,dot(n,normalize(eye+vec3(-.4,.8,.3)))),130.);
           float shore=1.-smoothstep(.05,1.7,vDepth);
-          vec3 deep=region3(vec3(.035,.165,.15),vec3(.05,.19,.17),vec3(.045,.115,.16));
-          vec3 shallow=region3(vec3(.19,.37,.26),vec3(.40,.41,.25),vec3(.29,.38,.41));
+          vec3 deep=region4(vec3(.035,.165,.15),vec3(.05,.19,.17),vec3(.045,.115,.16),vec3(.03,.16,.20));
+          vec3 shallow=region4(vec3(.19,.37,.26),vec3(.40,.41,.25),vec3(.29,.38,.41),vec3(.30,.52,.48));
           vec3 water=mix(deep,shallow,shore*.75+.12+.07*wave);
           water=mix(water,vec3(.035,.12,.19),uNight*.9);
           water=mix(water,mix(region3(vec3(.31,.45,.44),vec3(.42,.50,.46),vec3(.44,.52,.58)),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
@@ -96,8 +98,27 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
     g.setIndex(index);g.computeVertexNormals();
     const water=new THREE.Mesh(g,material);water.name='Valley river';water.userData.columns=columns;return water;
 }
+/** Open water filling the flooded camera-side valley (side -1) on the Glass Shore. */
+export function seaSurface(origin:number,material:THREE.Material) {
+    const p:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],zs=[14,18,22,26,30,36,44,56,72,96,130,180,250,340,440],columns=zs.length,rows=17;
+    for(let i=0;i<rows;i++) {
+        const x=-SECTION_SIZE/2+i/(rows-1)*SECTION_SIZE,gx=origin+x;
+        for(let j=0;j<columns;j++) {
+            const z=-zs[j];p.push(x,WATER_LEVEL-.03,z);
+            depth.push(Math.max(-1.5,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
+            if(i<rows-1&&j<columns-1){const a=i*columns+j;index.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);}
+        }
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));
+    g.setAttribute('aDepth',new THREE.Float32BufferAttribute(depth,1));g.setAttribute('aRegion',new THREE.Float32BufferAttribute(region,1));
+    g.setIndex(index);g.computeVertexNormals();
+    const sea=new THREE.Mesh(g,material);sea.name='Glass Shore sea';return sea;
+}
 export function rivers(root:THREE.Group,origin:number,material:THREE.Material){
-    for(const side of [-1,1])root.add(riverSurface(origin,side,material));
+    const sea=Math.max(shoreAt(origin-SECTION_SIZE/2),shoreAt(origin+SECTION_SIZE/2));
+    for(const side of [-1,1])if(side>0||sea<.99)root.add(riverSurface(origin,side,material));
+    if(sea>0)root.add(seaSurface(origin,material));
 }
 const effectLibrary = new WeakMap<THREE.Material,{foam:THREE.ShaderMaterial;spray:THREE.ShaderMaterial}>();
 function effects(material:THREE.Material) {
