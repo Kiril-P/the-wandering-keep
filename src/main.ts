@@ -7,7 +7,7 @@ import { regionAt } from './world/terrain';
 import { createWayfinder } from './wayfinder';
 import { createSettlement } from './settlement';
 import { createGameUI } from './game-ui';
-import { deserialize, freshState, regionIndex, serialize, tick, production, type GameState } from './game';
+import { deserialize, freshState, regionIndex, serialize, tick, production, strikeOrder, type GameState } from './game';
 import { SAVE_KEY, BASE_SPEED } from './balance';
 import { M, rand } from './art';
 import './style.css';
@@ -66,7 +66,7 @@ function boot() {
         if (state.chapter === 2) { state.kilnLevel = level('kiln', 2); state.lensStage = level('lens', 2); }
         state.distance = Number(params.get('routeDistance')) || (params.get('scenario') === 'shore' ? 1140 : 720);
         state.resources = { stone: 900, essence: 300, runes: 160, moonglass: state.chapter === 2 ? 90 : 0 };
-        if (state.lensStage === 3) { state.lensAt = state.elapsed; state.distance = Math.max(state.distance, 1060); }
+        if (state.lensStage === 3) state.lensAt = state.elapsed;
         state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }, { id: 17, kind: 'garden', pad: 5, level: 3 }, { id: 18, kind: 'watchtower', pad: 8, level: 3 }];
     }
     if(sandbox && params.get('scenario') === 'starved') {
@@ -79,6 +79,7 @@ function boot() {
         state.elapsed=params.get('scenario')==='encounters'?37:0;state.resources={stone:500,essence:200,runes:80, moonglass: 0 };
     }
     if(sandbox && params.has('routeDistance')) state.distance=Math.max(0,Number(params.get('routeDistance'))||0);
+    if(state.lensStage===3) state.distance=Math.max(state.distance,1060); // a turned lens needs the shore
     const environmentOffset=sandbox?Math.max(0,Number(params.get('environmentTime'))||0)-state.elapsed:0;
     const environmentSpeed=sandbox?Math.max(1,Math.min(120,Number(params.get('environmentSpeed'))||1)):1;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -185,12 +186,12 @@ function boot() {
     const celebrationPoints = new THREE.Points(celebrationG, celebrationM);
     scene.add(celebrationPoints);
     celebrationPoints.visible = false;
-    let celebration = 0, paused = false, pace = 1, lightMode: LightMode = 'Journey', lightMix = 0, hidden = false, last = performance.now(), accumulator = 0, uiClock = 0, saveClock = 0, lastRegion = regionIndex(state), frames = 0, frameTotal = 0, frameSamples = 0;
+    let kilnActive = false, celebration = 0, paused = false, pace = 1, lightMode: LightMode = 'Journey', lightMix = 0, hidden = false, last = performance.now(), accumulator = 0, uiClock = 0, saveClock = 0, lastRegion = regionIndex(state), frames = 0, frameTotal = 0, frameSamples = 0;
     let lastLandscapeSegment=Math.round(-state.distance/96);
     let lastFootX = creature.legs[0].foot.x, motionFrames = 0, changedPoses = 0;
     const systemReduced = matchMedia('(prefers-reduced-motion: reduce)');
     let ui: ReturnType<typeof createGameUI>;
-    const mining = createMining(creature.body, scene, id => settlement.outcrop(id), () => [...state.outcrops].sort((a,b) => Math.abs(state.distance-a.born-9)-Math.abs(state.distance-b.born-9)).map(o => o.id), (id, precise) => ui.completeGather(id, precise));
+    const mining = createMining(creature.body, scene, id => settlement.outcrop(id), () => strikeOrder(state).map(o => o.id), (id, precise) => ui.completeGather(id, precise));
     function save() { try {
         localStorage.setItem(saveKey, serialize(state));
         storageOK = true;
@@ -324,7 +325,7 @@ function boot() {
             save();
         }
         if (simulated)
-            { settlement.sync(state, ui.placing); wayfinder.sync(state); }
+            { settlement.sync(state, ui.placing); wayfinder.sync(state); kilnActive = (production(state).kiln?.rate ?? 0) > 1e-6; }
         const reduced = systemReduced.matches || state.settings.reducedMotion;
         // Render the unconsumed fraction of the fixed step as well. All moving
         // scenery and planted feet must share this clock to avoid sliding.
@@ -339,7 +340,7 @@ function boot() {
         }
         lastFootX = creature.legs[0].foot.x;
         settlement.update(state, visualTime, visualDistance, reduced);
-        wayfinder.update(visualTime, !paused && (production(state).kiln?.rate ?? 0) > 1e-6, reduced, lightMix);
+        wayfinder.update(visualTime, !paused && kilnActive, reduced, lightMix);
         if ($<HTMLDialogElement>('modal').open && mining.aiming) cancelMining();
         mining.update(document.hidden || $<HTMLDialogElement>('modal').open ? 0 : dt, reduced);
         const hint=mining.hint || (hoveredOutcrop && !down && !ui.placing && !viewMode ? 'Hold to aim · release to break stone' : '');

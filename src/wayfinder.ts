@@ -64,7 +64,7 @@ export function createWayfinder(root: THREE.Group) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 60, 24, 1, true), beamMaterial); cone.rotation.x = Math.PI / 2; cone.position.z = -30; sweep.add(cone);
     const coreMaterial = beamMaterial.clone(); coreMaterial.uniforms.uOpacity.value = .35; const core = new THREE.Mesh(new THREE.ConeGeometry(.9, 60, 16, 1, true), coreMaterial); core.rotation.x = Math.PI / 2; core.position.z = -30; sweep.add(core);
     const collarMaterial = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45c, emissiveIntensity: 1.3, roughness: .5 });
-    const collar = mesh(beamStage, new THREE.TorusGeometry(.66, .04, 8, 40), collarMaterial); collar.position.copy(pivot.position);
+    const collar = mesh(sweep, new THREE.TorusGeometry(.66, .04, 8, 40), collarMaterial); 
     const lensLight = new THREE.PointLight(0xffe2a0, 0, 6, 2); lensLight.position.copy(pivot.position); beamStage.add(lensLight);
     [ring, glass, cone, core].forEach(o => { o.castShadow = false; });
     cone.castShadow = core.castShadow = false; cone.receiveShadow = core.receiveShadow = false;
