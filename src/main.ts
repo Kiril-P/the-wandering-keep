@@ -155,9 +155,9 @@ function boot() {
         stand.name = 'Chapter 2 settlement blockout'; settlement.root.add(stand);
         const kiln = new THREE.Mesh(new THREE.CylinderGeometry(.55, .7, 1.3, 10), grey); kiln.position.set(3.05, 5.05, -.2); stand.add(kiln);
         const flue = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 1.1, 8), grey); flue.position.set(3.2, 6.2, -.35); stand.add(flue);
-        const stage = Number(params.get('lens') ?? 3);
-        if (stage >= 1) { const frame = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 32), grey); frame.position.set(-2.75, 6.25, 0); frame.rotation.y = Math.PI / 2; stand.add(frame); }
-        if (stage >= 2) { const lens = new THREE.Mesh(new THREE.CylinderGeometry(.68, .68, .08, 32), new THREE.MeshStandardMaterial({ color: 0xc8e6e0, transparent: true, opacity: .55 })); lens.position.set(-2.75, 6.25, 0); lens.rotation.z = Math.PI / 2; stand.add(lens); }
+        const stage = params.get('lens') ? Math.min(3, Math.max(0, Math.round(Number(params.get('lens')) || 0))) : 3;
+        if (stage >= 1) { const frame = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 32), grey); frame.position.set(-2.75, 6.25, 0); stand.add(frame); }
+        if (stage >= 2) { const lens = new THREE.Mesh(new THREE.CylinderGeometry(.68, .68, .08, 32), new THREE.MeshStandardMaterial({ color: 0xc8e6e0, transparent: true, opacity: .55 })); lens.position.set(-2.75, 6.25, 0); lens.rotation.x = Math.PI / 2; stand.add(lens); }
         if (stage >= 3) { const beam = new THREE.Mesh(new THREE.ConeGeometry(2.5, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .18, depthWrite: false })); beam.position.set(-2.75, 6.25, -20); beam.rotation.x = Math.PI / 2; stand.add(beam); }
     }
     const shadowCanvas = document.createElement('canvas');

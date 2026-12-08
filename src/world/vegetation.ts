@@ -2,7 +2,7 @@ import { journeyAt } from './journey';
 import * as THREE from 'three';
 import { rand, box, rock, beam, M, consolidate } from '../art';
 import { fracturedRock } from './geology';
-import { blendColor, regionAt, renderedHeight, SECTION_SIZE, waterfallSites, riverProfile } from './terrain';
+import { blendColor, regionAt, renderedHeight, SECTION_SIZE, waterfallSites, riverProfile, shoreAt, WATER_LEVEL } from './terrain';
 export function vegetationLibrary(time: {value:number},feet={value:Array.from({length:6},()=>new THREE.Vector3(1e5,1e5,1e5))}) {
     const wood = new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
     const leaf = new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9});
@@ -87,6 +87,9 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
         const side=i%3===0?1:-1,z=side*(side>0?16+rng()*10:7.5+rng()*16);
         trees.push({x,y:renderedHeight(gx,z)-.15,z,s:1.1+rng()*1.6,r:regionAt(gx),angle:rng()*6,kind:i%4===0?2:0});
     }
+    // Nothing grows in the Glass Shore sea. Filtering after placement keeps the random sequence unchanged.
+    const keepDry=(list:PlantPlacement[])=>{const dry=list.filter(p=>!(shoreAt(origin+p.x)>0&&p.y<WATER_LEVEL+.05));list.length=0;list.push(...dry);};
+    keepDry(trees);
     root.userData.obstacles=trees.map(p=>({x:p.x+origin,z:p.z,radius:.3*p.s}));
     root.userData.perches=trees.filter(p=>p.z<0&&Math.abs(p.z)<20&&p.s>1.2).slice(0,4).map(p=>({x:p.x+origin,y:p.y+p.s*3.05,z:p.z}));
     for(let i=0;i<1800*density;i++){
@@ -122,6 +125,7 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
             trees.push({x,y:renderedHeight(gx,zz)-.12,z:zz,s:.3+rng()*.3,r,angle:rng()*6,kind:0});
         }
     }
+    for(const list of [blades,flowers,ferns,reeds,bankStones,stones])keepDry(list);
     function batch(g:THREE.BufferGeometry,m:THREE.Material,items:PlantPlacement[],color:(r:number,i:number)=>THREE.Color,scaleY=1){
         const inst=new THREE.InstancedMesh(g,m,items.length);inst.userData.sharedWorldGeometry=true;
         items.forEach((p,i)=>{transform.position.set(p.x,p.y,p.z);transform.rotation.set(0,p.angle,0);transform.scale.set(p.s,p.s*scaleY,p.s);transform.updateMatrix();inst.setMatrixAt(i,transform.matrix);inst.setColorAt(i,color(p.r,i));});

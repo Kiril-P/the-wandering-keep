@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rand } from '../art';
-import { regionAt, shoreAt, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
+import { regionAt, shoreAt, shoreFeature, SHORE_START, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
 export function waterMaterial(time:{value:number},night:{value:number},falls=false) {
     return new THREE.ShaderMaterial({
         uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:time,uNight:night,uFalls:{value:falls?1:0}},
@@ -74,10 +74,11 @@ export function ribbon(points:THREE.Vector3[],width:number,material:THREE.Materi
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(p.length/3).fill(2),1));regionAttribute(g,region);g.computeVertexNormals();
     const m=new THREE.Mesh(g,material);m.name=vertical?'Terraced waterfall':'Valley river';return m;
 }
-export function riverSurface(origin:number,side:number,material:THREE.Material) {
+export function riverSurface(origin:number,side:number,material:THREE.Material,from=-SECTION_SIZE/2,to=SECTION_SIZE/2) {
     const p:number[]=[],uv:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],columns=25;
-    for(let i=0;i<=TERRAIN_SEGMENTS;i++) {
-        const x=-SECTION_SIZE/2+i/TERRAIN_SEGMENTS*SECTION_SIZE,gx=origin+x,profile=riverProfile(gx,side);
+    const rows=Math.max(1,Math.round((to-from)/SECTION_SIZE*TERRAIN_SEGMENTS));
+    for(let i=0;i<=rows;i++) {
+        const x=from+i/rows*(to-from),gx=origin+x,profile=riverProfile(gx,side);
         for(let j=0;j<columns;j++) {
             const u=j/(columns-1),cross=u*2-1;
             // Extra width is buried beneath the bank. The terrain silhouette,
@@ -87,7 +88,7 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
             p.push(x,WATER_LEVEL,z);uv.push(u,gx/14);
             // Signed (floored) depth, so interpolation crosses zero where the bank meets the water.
             depth.push(Math.max(-1.5,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
-            if(i<TERRAIN_SEGMENTS&&j<columns-1){const a=i*columns+j;
+            if(i<rows&&j<columns-1){const a=i*columns+j;
                 if(side<0)index.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);
                 else index.push(a,a+1,a+columns,a+1,a+columns+1,a+columns);
             }
@@ -99,10 +100,10 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
     const water=new THREE.Mesh(g,material);water.name='Valley river';water.userData.columns=columns;return water;
 }
 /** Open water filling the flooded camera-side valley (side -1) on the Glass Shore. */
-export function seaSurface(origin:number,material:THREE.Material) {
-    const p:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],zs=[14,18,22,26,30,36,44,56,72,96,130,180,250,340,440],columns=zs.length,rows=17;
+export function seaSurface(origin:number,material:THREE.Material,from=-SECTION_SIZE/2,to=SECTION_SIZE/2) {
+    const p:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],zs=[14,18,22,26,30,36,44,56,72,96,130,180,250,340,440],columns=zs.length,rows=Math.max(2,Math.round((to-from)/6)+1);
     for(let i=0;i<rows;i++) {
-        const x=-SECTION_SIZE/2+i/(rows-1)*SECTION_SIZE,gx=origin+x;
+        const x=from+i/(rows-1)*(to-from),gx=origin+x;
         for(let j=0;j<columns;j++) {
             const z=-zs[j];p.push(x,WATER_LEVEL-.03,z);
             depth.push(Math.max(-1.5,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
@@ -116,9 +117,11 @@ export function seaSurface(origin:number,material:THREE.Material) {
     const sea=new THREE.Mesh(g,material);sea.name='Glass Shore sea';return sea;
 }
 export function rivers(root:THREE.Group,origin:number,material:THREE.Material){
-    const sea=Math.max(shoreAt(origin-SECTION_SIZE/2),shoreAt(origin+SECTION_SIZE/2));
-    for(const side of [-1,1])if(side>0||sea<.99)root.add(riverSurface(origin,side,material));
-    if(sea>0)root.add(seaSurface(origin,material));
+    // The sea replaces the camera-side river exactly where the shore begins, so the two never overlap.
+    const half=SECTION_SIZE/2,split=shoreFeature.enabled?THREE.MathUtils.clamp(-SHORE_START-origin,-half,half):-half;
+    root.add(riverSurface(origin,1,material));
+    if(split<half)root.add(riverSurface(origin,-1,material,split,half));
+    if(split>-half)root.add(seaSurface(origin,material,-half,split));
 }
 const effectLibrary = new WeakMap<THREE.Material,{foam:THREE.ShaderMaterial;spray:THREE.ShaderMaterial}>();
 function effects(material:THREE.Material) {

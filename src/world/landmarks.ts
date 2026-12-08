@@ -134,6 +134,7 @@ export function landmarks(root:THREE.Group,origin:number,fallMaterial:THREE.Mate
                 const w = 3.5 + rng() * 6.5;
                 if (Math.abs(x) + w * .7 > 47) continue;
                 if (waterfallSites(origin, side).some(([site,width]) => Math.abs(site-x)<width*.7+w+1.8)) continue;
+                if (side < 0 && shoreAt(gx) > 0) continue; // the flooded valley has no cliff bands
                 const shift=cliffShift(gx,side), z=side*(band-shift);
                 const top=surfaceHeight(gx,side*(band+3-shift));
                 const bottom=surfaceHeight(gx,side*(band-3-shift));
