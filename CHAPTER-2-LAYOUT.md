@@ -1,6 +1,6 @@
 # Chapter 2: The Glass Shore — layout
 
-**Status (8 December 2026):** layout and dev-only blockout. Gameplay is built in the next pass.
+**Status (8 December 2026):** built and playable. Lighting the Crown Beacon offers chapter 2; the economy, kiln, lens, shore art and completion are in the game. The blockout and its critique below are kept as the design record.
 
 **Source note:** the Walking Castle PRD that chapter 1 follows is not in this repository, and it could not be found from the machine this was written on. This layout is derived from chapter 1's systems, the landscape direction in BACKGROUND-ART-PLAN.md, and the existing ending ("There is more road ahead"). Where the PRD says otherwise, the PRD wins: this document should be corrected against it.
 
@@ -53,7 +53,7 @@ New pads or pad buildings, prestige, offline earnings, combat, a second creature
 
 Saves gain optional fields (`chapter`, `resources.moonglass`, `kilnLevel`, `lensStage`). Missing fields default to chapter 1 values, so every existing save loads unchanged. The save version stays 1.
 
-## Blockout (this pass)
+## Blockout (pass 3)
 
 `?sandbox=1&scenario=shore` (dev only) jumps to 1,140 m with a finished chapter 1 settlement. It shows the shore palette, the sea plane, grey primitive stacks and lighthouses, and grey stand-ins for the kiln and the lens stages. Nothing here is visible in production builds.
 
@@ -71,3 +71,20 @@ Judged from the normal gameplay camera, two orbit views and the Meet Morrow came
 6. **The kiln is easy to miss.** At the rear of the platform it is hidden by the Keep from the default camera. Its glow and smoke must carry it; a warm light on the platform edge will help.
 7. **The lens works from the front:** the frame rings above Morrow's head. The beam cone is too faint to read and needs a stronger, animated treatment.
 8. **Not tested yet:** portrait framing, night, rain, and performance with the sea plane. These belong to the build pass.
+
+## Build (pass 4, 8 December 2026)
+
+![The Glass Shore, built](docs/media/chapter2-glass-shore.jpg)
+
+What the build did with the critique:
+
+3. Glass-sand beach and verge colours on the flooded side, a pale sand earth tone and dune-grass tint.
+4. Coastal pines only, about half the tree density past the highlands.
+5. Valley cliffs, mountains, waterfalls and their pools are skipped on the flooded side; the sea side has its own fractured stacks and ruined lighthouses.
+6. The kiln has an ember mouth facing the camera, a flickering point light and smoke while it fires.
+7. The lens beam is a sweeping additive cone that fades along its length and at its edges, brighter at night.
+8. Checked at 390×844 portrait, at rainy night, and through the full UI flow by an automated bot (start → kiln 1–3 → lens 1–3 → completion, no console errors).
+
+Simulated pacing (`npm test`): about 32 minutes for chapter 1 and 17 minutes for chapter 2 without manual gathering. Sea-glass outcrops on the shore add moonglass to each gather.
+
+Still open: the beam reads best from the Meet Morrow camera; from the default camera it is a thin streak. Phone GPU cost of the sea has not been measured on a device.
