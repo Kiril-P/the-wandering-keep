@@ -166,7 +166,7 @@ export function startChapter2(s: GameState) { if (!s.beacon || s.chapter === 2)
     return false; s.chapter = 2; s.chapter2At = s.elapsed; return true; }
 export function kilnReason(s: GameState) { if (s.chapter < 2)
     return 'Light the Crown Beacon first'; if (s.kilnLevel === 3)
-    return 'Kiln fully upgraded'; return afford(s, KILN.costs[s.kilnLevel]) ? '' : 'Gather more resources'; }
+    return 'Glass Kiln fully upgraded'; return afford(s, KILN.costs[s.kilnLevel]) ? '' : 'Gather more resources'; }
 export function upgradeKiln(s: GameState) { if (kilnReason(s))
     return false; spend(s, KILN.costs[s.kilnLevel]); s.kilnLevel++; return true; }
 export function lensReason(s: GameState) { if (s.chapter < 2)

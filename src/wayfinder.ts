@@ -54,10 +54,15 @@ export function createWayfinder(root: THREE.Group) {
     const glass = mesh(disc, new THREE.CylinderGeometry(.66, .66, .07, 40), glassMaterial); glass.rotation.x = Math.PI / 2;
     disc.position.copy(pivot.position);
     // Stage 3: a warm beam out to sea that slowly sweeps, and a glowing collar.
-    const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xffefc2, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    // The beam fades along its length (uv.y is 1 at the apex) and toward its silhouette, so it never ends in a hard disc.
+    const beamMaterial = new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: .22 }, uColor: { value: new THREE.Color(0xffefc2) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        vertexShader: `varying vec2 vUv; varying float vFacing; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal); vFacing=abs(dot(n,normalize(-mv.xyz))); gl_Position=projectionMatrix*mv; }`,
+        fragmentShader: `uniform float uOpacity; uniform vec3 uColor; varying vec2 vUv; varying float vFacing; void main(){ float along=pow(clamp(vUv.y,0.,1.),1.6); gl_FragColor=vec4(uColor, uOpacity*along*smoothstep(.05,.6,vFacing)); }`,
+    });
     const sweep = new THREE.Group(); sweep.position.copy(pivot.position); beamStage.add(sweep);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 60, 24, 1, true), beamMaterial); cone.rotation.x = Math.PI / 2; cone.position.z = -30; sweep.add(cone);
-    const core = new THREE.Mesh(new THREE.ConeGeometry(.9, 60, 16, 1, true), beamMaterial.clone()); (core.material as THREE.MeshBasicMaterial).opacity = .35; core.rotation.x = Math.PI / 2; core.position.z = -30; sweep.add(core);
+    const coreMaterial = beamMaterial.clone(); coreMaterial.uniforms.uOpacity.value = .35; const core = new THREE.Mesh(new THREE.ConeGeometry(.9, 60, 16, 1, true), coreMaterial); core.rotation.x = Math.PI / 2; core.position.z = -30; sweep.add(core);
     const collar = mesh(beamStage, new THREE.TorusGeometry(.66, .04, 8, 40), ember); collar.position.copy(pivot.position);
     const lensLight = new THREE.PointLight(0xffe2a0, 0, 6, 2); lensLight.position.copy(pivot.position); beamStage.add(lensLight);
     [ring, glass, cone, core].forEach(o => { o.castShadow = false; });
@@ -85,7 +90,7 @@ export function createWayfinder(root: THREE.Group) {
         }
         if (lensStage === 3) {
             sweep.rotation.y = reduced ? 0 : Math.sin(t * .23) * .38;
-            beamMaterial.opacity = .14 + night * .16;
+            beamMaterial.uniforms.uOpacity.value = .16 + night * .18; coreMaterial.uniforms.uOpacity.value = .3 + night * .2;
             lensLight.intensity = 1.2 + night * 2;
         }
         pivot.rotation.y = lensStage >= 3 && !reduced ? sweep.rotation.y : 0;
