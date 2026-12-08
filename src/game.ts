@@ -214,7 +214,7 @@ function chapter2Objective(s: GameState): { title: string; detail: string } {
         return { title: 'Fire the Glass Kiln', detail: `Open Keep and fit the Glass Kiln: ${KILN.costs[0].stone} stone, ${KILN.costs[0].essence} essence, ${KILN.costs[0].runes} runestones. It fuses 3 stone and 1 runestone into moonglass.` };
     if (s.lensStage < 1)
         return { title: 'Frame the Wayfinder', detail: `Raise a brass frame around the beacon: ${LENS_STAGES[0].cost.stone} stone and ${LENS_STAGES[0].cost.runes} runestones.` };
-    if (s.kilnBanked && s.resources.moonglass < (LENS_STAGES[s.lensStage].cost.moonglass ?? 0))
+    if (s.kilnBanked && !(s.lensStage === 2 && regionIndex(s) < SHORE_REGION) && s.resources.moonglass < (LENS_STAGES[s.lensStage].cost.moonglass ?? 0))
         return { title: 'Relight the Glass Kiln', detail: 'The kiln is banked, so no moonglass is being made. Relight it in the Keep panel once your runestones are saved.' };
     if (s.lensStage < 2)
         return { title: 'Grind the lens', detail: `Grind a lens from ${LENS_STAGES[1].cost.moonglass} moonglass and ${LENS_STAGES[1].cost.essence} essence. Upgrading the kiln makes moonglass faster.` };
