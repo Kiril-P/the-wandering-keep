@@ -114,9 +114,13 @@ export function createTerrain(origin: number, material: THREE.Material) {
         }
         if (Math.abs(z)<5) {
             const center=landNoise(gx*.026,51)*.65,half=2.0+landNoise(gx*.065,53)*.45;
-            const offset=Math.abs(z-center),wear=1-smooth(half-.55,half+.65,offset);
+            const offset=Math.abs(z-center),ragged=half+landNoise(gx*.31,z*.9)*.35;
+            // Grass reclaims patches of the path; trodden lanes are darker than the crown.
+            const reclaimed=smooth(.25,.75,landNoise(gx*.085,z*.45+57))*.55;
+            const wear=(1-smooth(ragged-.55,ragged+.65,offset))*(1-reclaimed);
             const earth=blendColor(0xb7a680,0xc2a17a,0x889d97,r);
-            earth.multiplyScalar(.98+landNoise(gx*.12,z*.7)*.06);
+            const lane=1-Math.abs(Math.abs(z-center)-1.15)/.6;
+            earth.multiplyScalar(.97+landNoise(gx*.12,z*.7)*.07-Math.max(0,lane)*.07+landNoise(gx*.045,59)*.04);
             color.lerp(earth,wear);
         }
         color.multiplyScalar(.97 + Math.sin(gx * .81 + z * .65) * .025);

@@ -1,19 +1,21 @@
 import * as THREE from 'three';
 import { rand } from '../art';
-import { riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
+import { regionAt, riverCenter, surfaceHeight, renderedHeight, SECTION_SIZE, sourceLevel, cliffShift, riverProfile, WATER_LEVEL, TERRAIN_SEGMENTS } from './terrain';
 export function waterMaterial(time:{value:number},night:{value:number},falls=false) {
     return new THREE.ShaderMaterial({
         uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:time,uNight:night,uFalls:{value:falls?1:0}},
-        vertexShader:`attribute float aDepth;uniform float uTime; uniform float uFalls; varying vec2 vUv; varying vec3 vWorld; varying vec3 vSurfaceNormal; varying float vDepth;
+        vertexShader:`attribute float aDepth;attribute float aRegion;uniform float uTime; uniform float uFalls; varying vec2 vUv; varying vec3 vWorld; varying vec3 vSurfaceNormal; varying float vDepth; varying float vRegion;
         #include <fog_pars_vertex>
-        void main(){vUv=uv;vDepth=aDepth; vec3 shaped=position;
+        void main(){vUv=uv;vDepth=aDepth;vRegion=aRegion; vec3 shaped=position;
         shaped.z+=uFalls*sin(uv.x*21.+uv.y*53.-uTime*3.)*.085*sin(uv.x*3.14159)*sin(uv.y*3.14159);
         vec4 p=modelMatrix*vec4(shaped,1.);
         p.y+=(1.-uFalls)*sin(p.x*1.8+p.z*2.4-uTime*1.7)*.035*smoothstep(0.,.7,aDepth);
         vWorld=p.xyz;vSurfaceNormal=normalize(mat3(modelMatrix)*normal);vec4 mvPosition=viewMatrix*p;gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
         }`,
-        fragmentShader:`uniform float uTime;uniform float uNight;uniform float uFalls;varying vec2 vUv;varying vec3 vWorld;varying vec3 vSurfaceNormal; varying float vDepth;
+        fragmentShader:`uniform float uTime;uniform float uNight;uniform float uFalls;varying vec2 vUv;varying vec3 vWorld;varying vec3 vSurfaceNormal; varying float vDepth; varying float vRegion;
+        // Regional palettes: jade March water, silt-green canyon oasis, slate-silver highland lakes.
+        vec3 region3(vec3 a,vec3 b,vec3 c){return mix(mix(a,b,clamp(vRegion,0.,1.)),c,clamp(vRegion-1.,0.,1.));}
         #include <fog_pars_fragment>
         void main(){
           if(uFalls>.5 && abs(vUv.x-.5)>.49-.018*sin(vUv.y*115.+uTime*1.5)) discard;
@@ -22,14 +24,20 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
           vec3 eye=normalize(cameraPosition-vWorld);
           float glint=pow(max(0.,dot(n,normalize(eye+vec3(-.4,.8,.3)))),130.);
           float shore=1.-smoothstep(.05,1.7,vDepth);
-          vec3 water=mix(vec3(.035,.20,.21),vec3(.18,.42,.32),shore*.7+.15+.07*wave);
+          vec3 deep=region3(vec3(.035,.165,.15),vec3(.05,.19,.17),vec3(.045,.115,.16));
+          vec3 shallow=region3(vec3(.19,.37,.26),vec3(.40,.41,.25),vec3(.29,.38,.41));
+          vec3 water=mix(deep,shallow,shore*.75+.12+.07*wave);
           water=mix(water,vec3(.035,.12,.19),uNight*.9);
-          water=mix(water,mix(vec3(.32,.49,.52),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
+          water=mix(water,mix(region3(vec3(.31,.45,.44),vec3(.42,.50,.46),vec3(.44,.52,.58)),vec3(.07,.13,.24),uNight),pow(1.-max(0.,dot(n,eye)),3.)*.36);
           water+=vec3(.9,.87,.62)*glint*.35;
-          water=mix(water,mix(vec3(.66,.79,.64),vec3(.3,.42,.5),uNight),shore*.26);
+          water=mix(water,mix(region3(vec3(.60,.70,.55),vec3(.74,.68,.52),vec3(.60,.68,.70)),vec3(.3,.42,.5),uNight),shore*.22);
+          // A thin, slowly lapping line where the water meets the bank.
+          float lap=smoothstep(.02,.16,vDepth)*(1.-smoothstep(.16,.55+.12*sin(vWorld.x*.9+uTime*.8),vDepth));
+          water=mix(water,mix(vec3(.86,.88,.80),vec3(.42,.55,.62),uNight),lap*(.42+.18*sin(vWorld.x*2.3-uTime*1.3))*(1.-uFalls));
           float streak=smoothstep(.2,.9,sin(vUv.x*110.+sin(vUv.x*43.)*2.+sin(vUv.y*18.-uTime*4.)*.15)*.5+.5);
           float flow=sin(vUv.y*150.-uTime*10.+vUv.x*13.)*.5+.5;
           vec3 cascade=mix(vec3(.06,.34,.33),vec3(.58,.82,.77),.20+streak*.29+flow*.12);
+          cascade=mix(cascade,cascade*region3(vec3(1.),vec3(1.06,.98,.86),vec3(.9,.96,1.06)),.8);
           cascade=mix(cascade,cascade*vec3(.58,.75,1.),uNight*.7);
           float bodyShade=.70+.30*abs(dot(normalize(vSurfaceNormal),normalize(vec3(-.4,.8,.3))));
           cascade*=bodyShade;
@@ -42,8 +50,9 @@ export function waterMaterial(time:{value:number},night:{value:number},falls=fal
         }`,fog:true,side:THREE.DoubleSide,transparent:falls,depthWrite:!falls,
     });
 }
+const regionAttribute=(g:THREE.BufferGeometry,region:number)=>g.setAttribute('aRegion',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(region),1));
 const mergeUV=(u:number,start:number)=>u<start?u/start*.8:.8+(u-start)/(1-start)*.2;
-export function ribbon(points:THREE.Vector3[],width:number,material:THREE.Material,vertical=false,mergeStart=.8){
+export function ribbon(points:THREE.Vector3[],width:number,material:THREE.Material,vertical=false,mergeStart=.8,region=0){
     const p:number[]=[],uv:number[]=[],idx:number[]=[],columns=vertical?12:8;
     for(let i=0;i<points.length;i++){
         const pt=points[i],prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
@@ -60,11 +69,11 @@ export function ribbon(points:THREE.Vector3[],width:number,material:THREE.Materi
             if(i<points.length-1&&col<columns-1){const a=i*columns+col;idx.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);}
         }
     }
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(p.length/3).fill(2),1));g.computeVertexNormals();
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(p.length/3).fill(2),1));regionAttribute(g,region);g.computeVertexNormals();
     const m=new THREE.Mesh(g,material);m.name=vertical?'Terraced waterfall':'Valley river';return m;
 }
 export function riverSurface(origin:number,side:number,material:THREE.Material) {
-    const p:number[]=[],uv:number[]=[],depth:number[]=[],index:number[]=[],columns=17;
+    const p:number[]=[],uv:number[]=[],depth:number[]=[],region:number[]=[],index:number[]=[],columns=25;
     for(let i=0;i<=TERRAIN_SEGMENTS;i++) {
         const x=-SECTION_SIZE/2+i/TERRAIN_SEGMENTS*SECTION_SIZE,gx=origin+x,profile=riverProfile(gx,side);
         for(let j=0;j<columns;j++) {
@@ -74,7 +83,7 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
             const offset=cross*(cross<0?profile.nearWidth+3:profile.farWidth+3);
             const z=side*(profile.center+offset);
             p.push(x,WATER_LEVEL,z);uv.push(u,gx/14);
-            depth.push(Math.max(0,WATER_LEVEL-surfaceHeight(gx,z)));
+            depth.push(Math.max(0,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
             if(i<TERRAIN_SEGMENTS&&j<columns-1){const a=i*columns+j;
                 if(side<0)index.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);
                 else index.push(a,a+1,a+columns,a+1,a+columns+1,a+columns);
@@ -82,7 +91,7 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
         }
     }
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('aDepth',new THREE.Float32BufferAttribute(depth,1));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('aDepth',new THREE.Float32BufferAttribute(depth,1));g.setAttribute('aRegion',new THREE.Float32BufferAttribute(region,1));
     g.setIndex(index);g.computeVertexNormals();
     const water=new THREE.Mesh(g,material);water.name='Valley river';water.userData.columns=columns;return water;
 }
@@ -144,21 +153,21 @@ export function waterfallPath(origin:number,x:number,side:number,width:number) {
     return points;
 }
 export function waterfall(root:THREE.Group,origin:number,x:number,side:number,width:number,material:THREE.Material,poolMaterial:THREE.Material){
-    const poolLevel=sourceLevel(origin+x,side*85),fx=effects(material),rng=rand(origin+x*173+side*919);
-    const poolGeometry=new THREE.CircleGeometry(1,32);poolGeometry.rotateX(-Math.PI/2);poolGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(poolGeometry.attributes.position.count).fill(1.6),1));
+    const poolLevel=sourceLevel(origin+x,side*85),fx=effects(material),rng=rand(origin+x*173+side*919),region=regionAt(origin+x);
+    const poolGeometry=new THREE.CircleGeometry(1,32);poolGeometry.rotateX(-Math.PI/2);poolGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(poolGeometry.attributes.position.count).fill(1.6),1));regionAttribute(poolGeometry,region);
     const pool=new THREE.Mesh(poolGeometry,poolMaterial);pool.position.set(x,poolLevel,side*85);pool.scale.set(3.3,1,4.8);root.add(pool);
     const points=waterfallPath(origin,x,side,width);
     const joinIndex=points.findIndex(p=>{
         const profile=riverProfile(origin+p.x,side);return Math.abs(p.z)<profile.center+profile.farWidth-.15;
     });
     const mergeStart=Math.max(.1,Math.min(.97,joinIndex/(points.length-1)));
-    const curtain=ribbon(points,width,material,true,mergeStart);root.add(curtain);
+    const curtain=ribbon(points,width,material,true,mergeStart,region);root.add(curtain);
     // Separate rounded streams catch side light and break up the curtain edge.
     for(const lane of [-.36,.28]) {
         const curve=new THREE.CatmullRomCurve3(points.map((p,i)=>p.clone().add(new THREE.Vector3(
             width*lane+Math.sin(i*.17+lane)*width*.03,.055,-side*.08))));
         const jetG=new THREE.TubeGeometry(curve,100,width*.065,5,false);
-        jetG.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(jetG.attributes.position.count).fill(2),1));
+        jetG.setAttribute('aDepth',new THREE.Float32BufferAttribute(new Float32Array(jetG.attributes.position.count).fill(2),1));regionAttribute(jetG,region);
         const uv=jetG.attributes.uv;
         const lengths=curve.getLengths(120),joinLength=lengths[Math.max(0,joinIndex)]/lengths[120];
         for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i),mergeUV(uv.getX(i),Math.min(.97,Math.max(.1,joinLength))));
