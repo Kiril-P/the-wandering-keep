@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, box, cyl, mesh, rock, beam, consolidate, rand } from '../art';
+import { M, box, cyl, mesh, rock, beam, consolidate, rand, sphere } from '../art';
 import { blendColor, regionAt, floodAt, surfaceHeight, waterfallSites, cliffShift, WATER_LEVEL, SECTION_SIZE } from './terrain';
 import { waterfall } from './water';
 import { fracturedRock, geologyMaterial } from './geology';
@@ -85,32 +85,52 @@ function sanctuary(root:THREE.Group,origin:number,x:number,z:number){
     const crystal=mesh(g,new THREE.OctahedronGeometry(2.1),sanctuaryGlow,x,base+11,z,1,2,1);
     crystal.userData.sanctuary=true;consolidate(g);g.name='Sanctuary above the cloud sea';
 }
-// Chapter 2 blockout: grey primitives standing in for sea stacks, ruined lighthouses
-// and the Answering Light. They establish scale and placement before final art.
+// Chapter 2: the Glass Shore. Sea stacks give the open water depth, ruined lighthouses
+// stand on headlands, and one intact lighthouse, the Answering Light, waits at 1,250 m.
 export const ANSWERING_LIGHT = 1250;
-const blockoutMaterial = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: .9 });
-export const answeringLamp = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffd889, emissiveIntensity: .4 });
-function shoreBlockout(root:THREE.Group,origin:number){
-    const rng=rand(origin*919+5),g=new THREE.Group();root.add(g);g.name='Glass Shore blockout';
-    for(let cluster=0;cluster<3;cluster++){
-        const cx=(rng()-.5)*80,cz=70+cluster*55+rng()*30;
-        const count=2+Math.floor(rng()*3);
-        for(let k=0;k<count;k++){
-            const h=4+rng()*12,w=2+rng()*4,x=cx+(rng()-.5)*14,z=cz+(rng()-.5)*14;
-            box(g,blockoutMaterial,x,WATER_LEVEL+h/2-1,-z,w,h,w*(.7+rng()*.6)).rotation.y=rng()*3;
-        }
+export const answeringLamp = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffd889, emissiveIntensity: .4, roughness: .3 });
+const lighthouseStone = new THREE.MeshStandardMaterial({ color: 0xd9d0bb, roughness: .9 });
+const lighthouseBand = new THREE.MeshStandardMaterial({ color: 0x9c5446, roughness: .85 });
+const shoreRuin = new THREE.MeshStandardMaterial({ color: 0xb3aa9b, roughness: .95 });
+const STACK = 0x8a8494, HEADLAND = 0x96907f;
+function tower(g:THREE.Group,x:number,base:number,z:number,height:number,radius:number,material:THREE.Material,bands?:THREE.Material){
+    // A gently tapering stack of drums; alternate drums take the band colour.
+    const drums=Math.max(3,Math.round(height/2.2));
+    for(let i=0;i<drums;i++){
+        const t=i/drums,h=height/drums,r0=radius*(1-t*.28),r1=radius*(1-(t+1/drums)*.28);
+        mesh(g,new THREE.CylinderGeometry(r1,r0,h,14),bands&&i%2?bands:material,x,base+h*(i+.5),z);
     }
-    if(Math.abs(Math.round(origin/SECTION_SIZE))%2===1){
-        const x=(rng()-.5)*40,z=-58;
-        box(g,blockoutMaterial,x,WATER_LEVEL+2,z,12,6,10);
-        cyl(g,blockoutMaterial,x,WATER_LEVEL+5+5,z,1.3,10);
+    return base+height;
+}
+function shoreLandmarks(root:THREE.Group,origin:number){
+    const rng=rand(origin*919+5),g=new THREE.Group();root.add(g);g.name='Glass Shore stacks and lighthouses';
+    for(let cluster=0;cluster<3;cluster++){
+        const cx=(rng()-.5)*80,cz=-(72+cluster*58+rng()*30),count=2+Math.floor(rng()*3);
+        for(let k=0;k<count;k++){
+            const h=5+rng()*13*(k?0.7:1),w=2.2+rng()*3.6,x=cx+(rng()-.5)*16,z=cz+(rng()-.5)*14;
+            mesh(g,fracturedRock(origin*31+cluster*7+k,new THREE.Color(STACK).offsetHSL(0,0,(rng()-.5)*.08),k%2),geologyMaterial,x,WATER_LEVEL-2,z,w,h+2,w*(.7+rng()*.5)).rotation.y=rng()*3;
+        }
     }
     const lx=-ANSWERING_LIGHT-origin;
     if(Math.abs(lx)<SECTION_SIZE/2){
-        box(g,blockoutMaterial,lx,WATER_LEVEL+3,-110,22,8,18);
-        cyl(g,blockoutMaterial,lx,WATER_LEVEL+7+13,-110,2.6,26);
-        cyl(g,answeringLamp,lx,WATER_LEVEL+7+27.5,-110,2.2,3);
+        const z=-112,top=WATER_LEVEL+7;
+        mesh(g,fracturedRock(origin+4441,new THREE.Color(HEADLAND),1),geologyMaterial,lx,WATER_LEVEL-3,z,26,10,20);
+        box(g,shoreRuin,lx+5,top+1,z+3,7,2,5);box(g,lighthouseBand,lx+5,top+2.6,z+3,7.6,1.2,5.6); // keeper's house
+        const crown=tower(g,lx,top,z,24,2.7,lighthouseStone,lighthouseBand);
+        const gallery=mesh(g,new THREE.CylinderGeometry(2.6,2.6,.35,18),M.iron,lx,crown+.15,z);gallery.name='Gallery';
+        mesh(g,new THREE.TorusGeometry(2.45,.07,6,36),M.iron,lx,crown+1.1,z).rotation.x=Math.PI/2;
+        cyl(g,answeringLamp,lx,crown+1.6,z,1.55,2.6);
+        mesh(g,new THREE.ConeGeometry(2.1,2.4,14),M.roofDark,lx,crown+4.1,z);
+        sphere(g,M.brass,lx,crown+5.4,z,.3,.3,.3);
+    } else if(Math.abs(Math.round(origin/SECTION_SIZE))%2===1){
+        // A ruined lighthouse on a low headland: the broken top shows how old the coast's lights are.
+        const x=(rng()-.5)*40,z=-(56+rng()*10),top=WATER_LEVEL+3.2;
+        mesh(g,fracturedRock(origin+2213,new THREE.Color(HEADLAND),1),geologyMaterial,x,WATER_LEVEL-2.5,z,14,5.8,11);
+        const crown=tower(g,x,top,z,9+rng()*4,1.9,shoreRuin);
+        for(let i=0;i<5;i++){const a=i/5*Math.PI*2+rng();box(g,shoreRuin,x+Math.cos(a)*1.3,crown+.3+rng()*.9,z+Math.sin(a)*1.3,.7,.6+rng()*1.2,.5).rotation.y=a;}
+        for(let i=0;i<4;i++)box(g,shoreRuin,x+3+rng()*3,top+.2,z+(rng()-.5)*4,.8+rng(),.5,.6+rng()).rotation.y=rng()*3;
     }
+    consolidate(g);
 }
 export function landmarks(root:THREE.Group,origin:number,fallMaterial:THREE.Material,poolMaterial:THREE.Material){
     const rng=rand(origin*331+77),r=regionAt(origin),falls=waterfallSites(origin);
@@ -166,7 +186,7 @@ export function landmarks(root:THREE.Group,origin:number,fallMaterial:THREE.Mate
         if(Math.abs(Math.round(origin/96))%2===1){canyonArch(root,origin,-10,-87);canyonArch(root,origin,8,91);}
         for(const side of [-1,1]){const [x,w]=waterfallSites(origin,side)[0];waterfall(root,origin,x,side,w,fallMaterial,poolMaterial);}
     }else if(r>=2.5){
-        shoreBlockout(root,origin);
+        shoreLandmarks(root,origin);
         const [x,w]=waterfallSites(origin,1)[0];waterfall(root,origin,x,1,w,fallMaterial,poolMaterial);
     }else{
         if(Math.abs(Math.round(origin/96))%2===0){if(floodAt(origin-12)<=0)sanctuary(root,origin,-12,-88);sanctuary(root,origin,18,94);}

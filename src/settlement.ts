@@ -4,7 +4,7 @@ import { selectionVolume } from './selection';
 import * as THREE from 'three';
 import { M, box, cyl, rock, sphere, mesh, beam, tube, consolidate, lantern, rand, sharedGeometries } from './art';
 import { PADS, type BuildingKind } from './balance';
-import { capacity, production, type GameState, type Building } from './game';
+import { capacity, production, isSeaGlass, type GameState, type Building } from './game';
 export type Pick = {
     type: 'pad';
     pad: number;
@@ -415,7 +415,9 @@ export function createSettlement(body: THREE.Group, scene: THREE.Scene, keep: TH
         for (const [id, art] of outcropModels) if (!s.outcrops.some(o=>o.id===id)){art.dispose();outcropModels.delete(id);}
         for(const o of s.outcrops){
             let art=outcropModels.get(o.id);
-            if(!art){art=createOutcrop(o);scene.add(art.root);outcropModels.set(o.id,art);}
+            // Starting chapter 2 on the shore turns outcrops already in view into sea-glass.
+            if(art&&(art.root.name==='Sea-glass outcrop')!==isSeaGlass(s,o)){art.dispose();outcropModels.delete(o.id);art=undefined;}
+            if(!art){art=createOutcrop(o,isSeaGlass(s,o));scene.add(art.root);outcropModels.set(o.id,art);}
             art.damage(o.hits);
         }
         const b = s.buildings.find(b => b.id === selected);

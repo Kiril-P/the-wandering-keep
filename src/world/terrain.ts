@@ -119,18 +119,24 @@ export function createTerrain(origin: number, material: THREE.Material) {
         const dx=(surfaceHeight(gx+.3,z)-surfaceHeight(gx-.3,z))/.6;
         const length=Math.hypot(dx,1,dz);normals.push(-dx/length,1/length,-dz/length);
         const slope = Math.hypot(dx,dz);
-        const grass = blendColor(0x6f9659,0xbb925c,0x586d7d,r,0x9aa88a);
-        const cliff = blendColor(0x576e68,0xb67550,0x586b7e,r,0x77707e);
+        const grass = blendColor(0x6f9659,0xbb925c,0x586d7d,r,0xaeac84);
+        const cliff = blendColor(0x576e68,0xb67550,0x586b7e,r,0x847d8c);
         const color = grass.lerp(cliff,smooth(.45,2,slope));
         if(Math.abs(z)>5&&Math.abs(z)<85) {
             const river=riverProfile(gx,Math.sign(z)),delta=Math.abs(z)-river.center;
             const edge=Math.abs(delta)-(delta<0?river.nearWidth:river.farWidth);
             const beach=delta<0?river.nearBeach:river.farBeach;
-            const sand=blendColor(0xb5b38a,0xccab7d,0x9caeaa,r,0xd9d1b4);
+            const sand=blendColor(0xb5b38a,0xccab7d,0x9caeaa,r,0xe6dfc6);
             const wet=blendColor(0x596f60,0x8b8063,0x526e7d,r,0x9c9a86);
             const bed=blendColor(0x527b65,0x83856a,0x526f80,r,0x8f9c8c);
             if(edge<0)color.copy(bed).lerp(wet,smooth(-1.8,0,edge));
             else color.lerp(wet.lerp(sand,smooth(0,1.4,edge)),1-smooth(beach*.7,beach+2,edge));
+        }
+        // Glass sand: low ground on the sea side turns to pale beach; the sea floor is pale and clear.
+        const flood=z<0?floodAt(gx):0;
+        if(flood>0){
+            const beach=flood*(1-smooth(WATER_LEVEL+.6,WATER_LEVEL+3.8,y));
+            color.lerp(new THREE.Color(y<WATER_LEVEL-.2?0x9fc1b3:0xe6dfc6),beach);
         }
         if (Math.abs(z)<5) {
             const center=landNoise(gx*.026,51)*.65,half=2.0+landNoise(gx*.065,53)*.45;
@@ -138,7 +144,7 @@ export function createTerrain(origin: number, material: THREE.Material) {
             // Grass reclaims patches of the path; trodden lanes are darker than the crown.
             const reclaimed=smooth(.25,.75,landNoise(gx*.085,z*.45+57))*.55;
             const wear=(1-smooth(ragged-.55,ragged+.65,offset))*(1-reclaimed);
-            const earth=blendColor(0xb7a680,0xc2a17a,0x889d97,r,0xc9bea0);
+            const earth=blendColor(0xb7a680,0xc2a17a,0x889d97,r,0xd8ceae);
             const lane=1-Math.abs(offset-1.15)/.95;
             earth.multiplyScalar(.97+landNoise(gx*.12,z*.7)*.07-Math.max(0,lane)*.07+landNoise(gx*.045,59)*.04);
             color.lerp(earth,wear);

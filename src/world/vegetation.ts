@@ -72,20 +72,22 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
         if(Math.abs(z)<95&&Math.abs(z)>52&&waterfallSites(origin,side).some(([site,w])=>Math.abs(x-site)<w+1.8))continue;
         if(Math.abs(z)<22 && (Math.abs(x)<13 || side>0 || (section%5+5)%5===0))continue;
         if(r>.55 && rng()<.55)continue;
+        if(r>2.4 && rng()<.55)continue; // the coast is open: sparse, wind-bent pines
         const grove=Math.sin(gx*.095+z*.077)+Math.sin(gx*.041-z*.13);
         if(grove<-.35 && rng()<.83)continue;
         const passage=journeyAt(gx);
         if(rng()<passage.overlook*.78)continue;
         const scale=(i<18?.65:.9)+rng()*1.35;
-        const kind=r>1.5?(rng()<.65?2:1):r>.7?(rng()<.65?3:1):Math.floor(rng()*4);
+        const kind=r>2.4?(rng()<.85?2:1):r>1.5?(rng()<.65?2:1):r>.7?(rng()<.65?3:1):Math.floor(rng()*4);
         trees.push({x,y:renderedHeight(gx,z)-.16,z,s:scale,r,angle:rng()*6,kind});
     }
     // Long groves sit along the banks, framing the road without filling the foot corridor.
     for(let i=0;i<180*density;i++){
         const x=(rng()-.5)*SECTION_SIZE,gx=x+origin,passage=journeyAt(gx);
         if(rng()>passage.woodland)continue;
-        const side=i%3===0?1:-1,z=side*(side>0?16+rng()*10:7.5+rng()*16);
-        trees.push({x,y:renderedHeight(gx,z)-.15,z,s:1.1+rng()*1.6,r:regionAt(gx),angle:rng()*6,kind:i%4===0?2:0});
+        const side=i%3===0?1:-1,z=side*(side>0?16+rng()*10:7.5+rng()*16),rr=regionAt(gx),coast=rr>2.4,size=1.1+rng()*1.6,turn=rng()*6;
+        if(coast&&i%3!==0)continue; // coastal groves are thin stands of pine
+        trees.push({x,y:renderedHeight(gx,z)-.15,z,s:size*(coast?.85:1),r:rr,angle:turn,kind:coast||i%4===0?2:0});
     }
     // Nothing grows in the Glass Shore sea. Filtering after placement keeps the random sequence unchanged.
     const keepDry=(list:PlantPlacement[])=>{const dry=list.filter(p=>!(floodAt(origin+p.x)>0&&renderedHeight(origin+p.x,p.z)<WATER_LEVEL+.05));list.length=0;list.push(...dry);};
@@ -133,12 +135,12 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
     }
     lib.variants.forEach((variant,kind)=>{
         const family=trees.filter(p=>p.kind===kind);
-        batch(variant.trunkG,lib.wood,family,r=>blendColor(kind===1?0xa6a489:0x665d44,0x7e6045,0x566477,r));
-        batch(variant.leafG,lib.leaf,family,(r,i)=>blendColor(kind===2?0x315e52:i%3?0x4d8059:0x83a65b,kind===3?0x9f9a68:0xb09c61,kind===2?0x415f72:0x789796,r));
+        batch(variant.trunkG,lib.wood,family,r=>blendColor(kind===1?0xa6a489:0x665d44,0x7e6045,0x566477,r,kind===1?0xc8c2b0:0x6b5e50));
+        batch(variant.leafG,lib.leaf,family,(r,i)=>blendColor(kind===2?0x315e52:i%3?0x4d8059:0x83a65b,kind===3?0x9f9a68:0xb09c61,kind===2?0x415f72:0x789796,r,kind===2?(i%3?0x3f6a5b:0x557a63):0x8a9a72));
     });
-    const reedBatch=batch(lib.reedG,lib.grass,reeds,(r,i)=>blendColor(i%3?0x667c43:0xa4a36c,0x8e915d,0x78908e,r));reedBatch.name='Clustered shoreline reeds';
+    const reedBatch=batch(lib.reedG,lib.grass,reeds,(r,i)=>blendColor(i%3?0x667c43:0xa4a36c,0x8e915d,0x78908e,r,i%3?0x9c9a6c:0xc9c08e));reedBatch.name='Clustered shoreline reeds';
     const stonesBatch=batch(lib.stoneG,lib.wood,bankStones,r=>blendColor(0x657569,0x9a886a,0x6f8392,r),.62);stonesBatch.name='Water-worn bank stones';
-    const grassBatch=batch(lib.blade,lib.grass,blades,(r,i)=>blendColor(i%3?0x799c4e:0xa1b65c,0xc5a36e,0x8babb0,r));grassBatch.name='Morrow-responsive verge grass';
+    const grassBatch=batch(lib.blade,lib.grass,blades,(r,i)=>blendColor(i%3?0x799c4e:0xa1b65c,0xc5a36e,0x8babb0,r,i%3?0xb7b27e:0xd2c995));grassBatch.name='Morrow-responsive verge grass';
     batch(lib.fernG,lib.grass,ferns,(r,i)=>blendColor(i%2?0x557c40:0x819c51,0xa29164,0x739592,r));
     batch(lib.flowerG,lib.leaf,flowers,(_,i)=>new THREE.Color(i%3?0xf2dea1:0xb3a3ce));
     batch(lib.stoneG,lib.wood,stones,r=>blendColor(0x8a9580,0xb48b69,0x7f96a2,r),.65);

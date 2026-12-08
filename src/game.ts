@@ -118,7 +118,7 @@ export function tick(s: GameState, dt: number) {
     }
 }
 export function gather(s: GameState, id?: number, seamHit = false) { const o = s.outcrops.find(o => id === undefined || o.id === id); if (!o || o.hits <= 0)
-    return false; o.hits--; const amount = seamHit ? 3 : 2; s.resources.stone += amount; s.totalGathered += amount; if (seaGlass(s))
+    return false; o.hits--; const amount = seamHit ? 3 : 2; s.resources.stone += amount; s.totalGathered += amount; if (isSeaGlass(s, o))
     s.resources.moonglass += seamHit ? 2 : 1; if (!o.hits)
     s.outcrops = s.outcrops.filter(p => p.id !== o.id); return true; }
 export function buildReason(s: GameState, kind: BuildingKind) { if (s.keepLevel < BUILDINGS[kind].keep)
@@ -160,6 +160,8 @@ export function activateBeacon(s: GameState) { if (beaconReason(s))
     return false; spend(s, BEACON_COST); s.beacon = true; s.beaconAt = s.elapsed; return true; }
 /** On the Glass Shore during chapter 2, roadside outcrops are sea-glass and also yield moonglass. */
 export const seaGlass = (s: GameState) => s.chapter === 2 && regionIndex(s) >= SHORE_REGION;
+/** An outcrop that surfaced on the shore during chapter 2 is sea-glass. */
+export const isSeaGlass = (s: GameState, o: Outcrop) => s.chapter === 2 && o.born >= REGIONS[SHORE_REGION].distance;
 export function startChapter2(s: GameState) { if (!s.beacon || s.chapter === 2)
     return false; s.chapter = 2; s.chapter2At = s.elapsed; return true; }
 export function kilnReason(s: GameState) { if (s.chapter < 2)
