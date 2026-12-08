@@ -154,3 +154,13 @@ Browser inspection covered the wooded passage, open golden overlook, night flowe
 - Reworked proportions, tapered muzzle, alert ears, forked antlers and narrower rump marking; animated head lowering, ear flicks and tail.
 - Quiet encounters alternate slow wandering with grazing. Turns are rate-limited; retreat and wandering use trunk clearance from the actual vegetation placements, including safe spawn selection. Stance hooves retain landscape-space contact points.
 - Full automated suite and production build pass. Added a 60-second dense-trunk wandering regression, plus reduced-motion stability. Browser inspected from close front/side and rear views; no runtime errors observed. `?sandbox=1&scenario=encounters&deerCamera=1` provides a development-only tracking view.
+
+## Health check — 8 December 2026
+
+Fresh clone on a Windows 11 laptop (Ryzen 7 4800HS, Radeon integrated graphics), Node 26, Chrome headless with hardware WebGL (ANGLE/D3D11).
+
+- `npm ci`, `npm test` (30 checks) and `npm run build` pass. The bundle-size advisory remains (691 KB, 194 KB gzip).
+- A scripted player drove the real UI from a fresh sandbox save at `testSpeed=60`: gathered the first 20 stone with E, placed buildings through Build and the placement buttons, used the Keep panel for both Keep upgrades, both wings and Awaken, lit the Crown Beacon and reached the chapter summary. No console warnings or errors.
+- Reload restores resources and buildings. At 390 × 844 the welcome, HUD, Keep panel and menu fit without horizontal overflow.
+- Fixed: the missing favicon (the only 404) and two high-severity Vite dev-server advisories (`npm audit fix`, Vite 7.3.6 → 7.3.8).
+- Not matching earlier notes: the nine-building `full-valley` fixture at 1280 × 720 averaged about 23–24 ms per frame on this integrated GPU, against 8.33 ms on the original development desktop. The earlier figures were never a cross-device guarantee; the polish pass looks at this.
