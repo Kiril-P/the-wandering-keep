@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCreature, TRAVEL_SPEED } from './creature';
 import { createWorld } from './world';
-import { regionAt, shoreFeature } from './world/terrain';
+import { regionAt } from './world/terrain';
+import { createWayfinder } from './wayfinder';
 import { createSettlement } from './settlement';
 import { createGameUI } from './game-ui';
-import { deserialize, freshState, regionIndex, serialize, tick, production, type GameState } from './game';
+import { deserialize, freshState, regionIndex, serialize, tick, production, strikeOrder, type GameState } from './game';
 import { SAVE_KEY, BASE_SPEED } from './balance';
 import { M, rand } from './art';
 import './style.css';
@@ -42,7 +43,7 @@ function boot() {
     if (sandbox && params.has('scenario')) {
         state = freshState();
         const scenario = params.get('scenario');
-        if (scenario === 'keep1' || scenario === 'keep2') { state.keepLevel = scenario === 'keep2' ? 2 : 1; state.distance = 160; state.resources = { stone: 2000, essence: 1000, runes: 500 }; }
+        if (scenario === 'keep1' || scenario === 'keep2') { state.keepLevel = scenario === 'keep2' ? 2 : 1; state.distance = 160; state.resources = { stone: 2000, essence: 1000, runes: 500, moonglass: 0 }; }
         if (['settlement','beacon','canyon','highlands','full-valley'].includes(scenario || '')) {
             state.keepLevel = 3;
             state.expansions = 2;
@@ -50,30 +51,35 @@ function boot() {
             state.distance = scenario === 'beacon' ? 389 : scenario === 'highlands' ? 560 : scenario === 'full-valley' ? 0 : scenario === 'canyon' ? 260 : 160;
             state.elapsed = 750;
             state.nextId = 100;
-            state.resources = { stone: 480, essence: 160, runes: 80 };
+            state.resources = { stone: 480, essence: 160, runes: 80, moonglass: 0 };
             state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }];
             if (scenario === 'full-valley') state.buildings.push({id:17,kind:'garden',pad:5,level:3},{id:18,kind:'watchtower',pad:8,level:3});
         }
     }
     // Chapter 2 layout blockout (development only): the Glass Shore with a finished chapter 1 settlement.
-    const shoreBlockout = sandbox && params.get('scenario') === 'shore';
-    if (shoreBlockout) {
-        shoreFeature.enabled = true;
+    // Chapter 2 fixtures: scenario=shore (on the Glass Shore), scenario=chapter2 (just after the beacon). Optional kiln=0-3, lens=0-3.
+    const chapter2Scenario = sandbox && ['shore', 'chapter2'].includes(params.get('scenario') || '');
+    if (chapter2Scenario) {
         state = freshState(); state.keepLevel = 3; state.expansions = 2; state.creatureLevel = 2; state.beacon = true; state.elapsed = 1400; state.beaconAt = 1200; state.nextId = 100;
-        state.distance = Number(params.get('routeDistance')) || 1140;
-        state.resources = { stone: 900, essence: 300, runes: 160 };
+        state.chapter = params.get('scenario') === 'shore' || params.has('kiln') || params.has('lens') ? 2 : 1; state.chapter2At = 1300;
+        const level = (key: string, fallback: number) => params.has(key) ? Math.min(3, Math.max(0, Math.round(Number(params.get(key)) || 0))) : fallback;
+        if (state.chapter === 2) { state.kilnLevel = level('kiln', 2); state.lensStage = level('lens', 2); }
+        state.distance = Number(params.get('routeDistance')) || (params.get('scenario') === 'shore' ? 1140 : 720);
+        state.resources = { stone: 900, essence: 300, runes: 160, moonglass: state.chapter === 2 ? 90 : 0 };
+        if (state.lensStage === 3) state.lensAt = state.elapsed;
         state.buildings = [{ id: 10, kind: 'quarry', pad: 0, level: 3 }, { id: 11, kind: 'garden', pad: 1, level: 3 }, { id: 12, kind: 'forge', pad: 2, level: 3 }, { id: 13, kind: 'watchtower', pad: 3, level: 2 }, { id: 14, kind: 'garden', pad: 4, level: 2 }, { id: 15, kind: 'quarry', pad: 6, level: 2 }, { id: 16, kind: 'forge', pad: 7, level: 2 }, { id: 17, kind: 'garden', pad: 5, level: 3 }, { id: 18, kind: 'watchtower', pad: 8, level: 3 }];
     }
     if(sandbox && params.get('scenario') === 'starved') {
         state = freshState();state.keepLevel=2;state.expansions=1;state.nextId=20;
         state.buildings=[{id:10,kind:'forge',pad:0,level:3},{id:11,kind:'quarry',pad:1,level:1},{id:12,kind:'forge',pad:2,level:1}];
-        state.resources={stone:100,essence:0,runes:20};
+        state.resources={stone:100,essence:0,runes:20, moonglass: 0 };
     }
     if(sandbox && ['woodland','overlook','encounters'].includes(params.get('scenario')||'')){
         state=freshState();state.distance=params.get('scenario')==='woodland'?110:params.get('scenario')==='overlook'?240:40;
-        state.elapsed=params.get('scenario')==='encounters'?37:0;state.resources={stone:500,essence:200,runes:80};
+        state.elapsed=params.get('scenario')==='encounters'?37:0;state.resources={stone:500,essence:200,runes:80, moonglass: 0 };
     }
     if(sandbox && params.has('routeDistance')) state.distance=Math.max(0,Number(params.get('routeDistance'))||0);
+    if(state.lensStage===3) state.distance=Math.max(state.distance,1060); // a turned lens needs the shore
     const environmentOffset=sandbox?Math.max(0,Number(params.get('environmentTime'))||0)-state.elapsed:0;
     const environmentSpeed=sandbox?Math.max(1,Math.min(120,Number(params.get('environmentSpeed'))||1)):1;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -149,17 +155,7 @@ function boot() {
     scene.add(creature.root);
     const world = createWorld(scene,{density:innerWidth<800?.6:1});
     const settlement = createSettlement(creature.body, scene, creature.castle.root, creature.castle.setLevel);
-    if (shoreBlockout) {
-        // Grey stand-ins: the Glass Kiln at the rear of the platform, the Wayfinder Lens stages on the beacon.
-        const grey = new THREE.MeshStandardMaterial({ color: 0xa0a0a0, roughness: .85 }), stand = new THREE.Group();
-        stand.name = 'Chapter 2 settlement blockout'; settlement.root.add(stand);
-        const kiln = new THREE.Mesh(new THREE.CylinderGeometry(.55, .7, 1.3, 10), grey); kiln.position.set(3.05, 5.05, -.2); stand.add(kiln);
-        const flue = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, 1.1, 8), grey); flue.position.set(3.2, 6.2, -.35); stand.add(flue);
-        const stage = params.get('lens') ? Math.min(3, Math.max(0, Math.round(Number(params.get('lens')) || 0))) : 3;
-        if (stage >= 1) { const frame = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 32), grey); frame.position.set(-2.75, 6.25, 0); stand.add(frame); }
-        if (stage >= 2) { const lens = new THREE.Mesh(new THREE.CylinderGeometry(.68, .68, .08, 32), new THREE.MeshStandardMaterial({ color: 0xc8e6e0, transparent: true, opacity: .55 })); lens.position.set(-2.75, 6.25, 0); lens.rotation.x = Math.PI / 2; stand.add(lens); }
-        if (stage >= 3) { const beam = new THREE.Mesh(new THREE.ConeGeometry(2.5, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .18, depthWrite: false })); beam.position.set(-2.75, 6.25, -20); beam.rotation.x = Math.PI / 2; stand.add(beam); }
-    }
+    const wayfinder = createWayfinder(settlement.root);
     const shadowCanvas = document.createElement('canvas');
     shadowCanvas.width = 128;
     shadowCanvas.height = 128;
@@ -190,12 +186,12 @@ function boot() {
     const celebrationPoints = new THREE.Points(celebrationG, celebrationM);
     scene.add(celebrationPoints);
     celebrationPoints.visible = false;
-    let celebration = 0, paused = false, pace = 1, lightMode: LightMode = 'Journey', lightMix = 0, hidden = false, last = performance.now(), accumulator = 0, uiClock = 0, saveClock = 0, lastRegion = regionIndex(state), frames = 0, frameTotal = 0, frameSamples = 0;
+    let kilnActive = false, celebration = 0, paused = false, pace = 1, lightMode: LightMode = 'Journey', lightMix = 0, hidden = false, last = performance.now(), accumulator = 0, uiClock = 0, saveClock = 0, lastRegion = regionIndex(state), frames = 0, frameTotal = 0, frameSamples = 0;
     let lastLandscapeSegment=Math.round(-state.distance/96);
     let lastFootX = creature.legs[0].foot.x, motionFrames = 0, changedPoses = 0;
     const systemReduced = matchMedia('(prefers-reduced-motion: reduce)');
     let ui: ReturnType<typeof createGameUI>;
-    const mining = createMining(creature.body, scene, id => settlement.outcrop(id), () => [...state.outcrops].sort((a,b) => Math.abs(state.distance-a.born-9)-Math.abs(state.distance-b.born-9)).map(o => o.id), (id, precise) => ui.completeGather(id, precise));
+    const mining = createMining(creature.body, scene, id => settlement.outcrop(id), () => strikeOrder(state).map(o => o.id), (id, precise) => ui.completeGather(id, precise));
     function save() { try {
         localStorage.setItem(saveKey, serialize(state));
         storageOK = true;
@@ -205,15 +201,16 @@ function boot() {
     } ui?.setSaving(storageOK); }
     let previousKeepLevel = state.keepLevel;
     let previousGathered = state.totalGathered, previousBuildingCount = state.buildings.length, previousBeacon = state.beacon;
-    let previousConstruction = state.keepLevel + state.expansions + state.creatureLevel + state.buildings.reduce((n, b) => n + b.level, 0);
+    const constructionOf = (s: GameState) => s.keepLevel + s.expansions + s.creatureLevel + s.kilnLevel + s.lensStage + s.buildings.reduce((n, b) => n + b.level, 0);
+    let previousConstruction = constructionOf(state);
     function changed() {
-        const construction = state.keepLevel + state.expansions + state.creatureLevel + state.buildings.reduce((n, b) => n + b.level, 0);
+        const construction = constructionOf(state);
         if (state.beacon && !previousBeacon) sound.cue('beacon');
         else if (construction > previousConstruction) { creature.react(1); sound.cue(state.buildings.length > previousBuildingCount ? 'build' : 'upgrade'); }
         else if (state.totalGathered > previousGathered) { creature.react(.45); sound.cue('gather'); }
         previousBuildingCount = state.buildings.length; previousBeacon = state.beacon;
         previousConstruction = construction; previousGathered = state.totalGathered;
-        settlement.sync(state, ui?.placing || null);
+        settlement.sync(state, ui?.placing || null); wayfinder?.sync(state);
         if (state.keepLevel !== previousKeepLevel && !viewMode) resetCamera();
         previousKeepLevel = state.keepLevel;
         save();
@@ -225,7 +222,7 @@ function boot() {
         else if (action === 'hide') toggleUI();
         else toggleView(action);
     }, changed, selected: id => settlement.setSelected(id), celebrate: () => { celebration = 8; creature.react(1); }, reset: () => { mining.cancel(); settlement.clear(); state = freshState(); accumulator = 0; lastRegion = 0; lightMode = 'Journey'; celebration = 0; changed(); resetCamera(); } }, saveKey + '-welcome-v1');
-    settlement.sync(state, null);
+    settlement.sync(state, null); wayfinder.sync(state);
     ui.setSaving(storageOK);
     function togglePause() { paused = !paused; $('pause-label').textContent = paused ? 'Resume' : 'Pause'; $('pause-icon').textContent = paused ? '▷' : 'Ⅱ'; $('pause').setAttribute('aria-label', paused ? 'Resume journey' : 'Pause journey'); $('pause').title = `${paused ? 'Resume' : 'Pause'} journey (Space)`; }
     $('pause').onclick = togglePause;
@@ -325,11 +322,11 @@ function boot() {
         const region = regionIndex(state);
         if (region !== lastRegion) {
             lastRegion = region;
-            ui.toast(region === 1 ? 'Amber Canyon · production +10%' : 'Moonlit Highlands · production +20%');
+            ui.toast(region === 1 ? 'Amber Canyon · production +10%' : region === 2 ? 'Moonlit Highlands · production +20%' : state.chapter === 2 ? 'The Glass Shore · production +25% · sea-glass outcrops' : 'The Glass Shore · production +25%');
             save();
         }
         if (simulated)
-            settlement.sync(state, ui.placing);
+            { settlement.sync(state, ui.placing); wayfinder.sync(state); kilnActive = (production(state).kiln?.rate ?? 0) > 1e-6; }
         const reduced = systemReduced.matches || state.settings.reducedMotion;
         // Render the unconsumed fraction of the fixed step as well. All moving
         // scenery and planted feet must share this clock to avoid sliding.
@@ -344,6 +341,7 @@ function boot() {
         }
         lastFootX = creature.legs[0].foot.x;
         settlement.update(state, visualTime, visualDistance, reduced);
+        wayfinder.update(visualTime, !paused && kilnActive, reduced, lightMix);
         if ($<HTMLDialogElement>('modal').open && mining.aiming) cancelMining();
         mining.update(document.hidden || $<HTMLDialogElement>('modal').open ? 0 : dt, reduced);
         const hint=mining.hint || (hoveredOutcrop && !down && !ui.placing && !viewMode ? 'Hold to aim · release to break stone' : '');
@@ -351,7 +349,7 @@ function boot() {
         const environment = sampleEnvironment((visualTime+environmentOffset)*environmentSpeed,lightMode);
         lightMix=environment.night;
         world.setEnvironment(environment);
-        world.update(visualDistance, visualTime, reduced, state.beacon);
+        world.update(visualDistance, visualTime, reduced, state.beacon, state.lensStage >= 3);
         world.reactToFeet(creature.legs,visualDistance,visualTime,reduced);
         if(import.meta.env.DEV && sandbox && params.get('deerCamera')==='1'){
             controls.minDistance=3;

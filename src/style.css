@@ -20,3 +20,13 @@ dialog:has(.dialog-close){padding-top:44px}.dialog-close{position:absolute;right
 @media(max-width:600px){.supply-hint{max-width:none;font-size:8px}}
 
 .mining-hint { position:absolute; bottom:92px; left:50%; transform:translateX(-50%); padding:9px 16px; border-radius:20px; background:#f7f3e7ed; color:#425440; font-size:12px; white-space:nowrap; pointer-events:none; box-shadow:0 3px 18px #21302320; }
+/* Chapter 2 */
+.resource.moonglass .resource-icon{color:#4f9f93}
+#resources.four .resource{min-width:118px}
+.keep-complete{font-size:11px;line-height:1.5;color:var(--muted);margin:0 0 6px}
+.chapter2-actions{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.chapter2-actions>.eyebrow{display:block;font-size:8px;margin-bottom:6px}
+.chapter2-actions .machine-status{margin:4px 0 2px;line-height:1.5}
+.chapter2-actions .upgrade[data-action="lens"]:not(:disabled),.chapter2-actions .upgrade[data-action="chapter2"]{background:#d6e8e1}
+@media(max-width:600px){#resources.four .resource{min-width:0;padding:8px 4px}#resources.four .resource b{font-size:13px}#resources.four .resource-icon{font-size:13px}}
+.chapter2-actions .kiln-bank{display:block;padding:4px 0 8px;margin:0;font-size:11px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}

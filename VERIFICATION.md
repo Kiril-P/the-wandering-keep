@@ -164,3 +164,9 @@ Fresh clone on a Windows 11 laptop (Ryzen 7 4800HS, Radeon integrated graphics),
 - Reload restores resources and buildings. At 390 × 844 the welcome, HUD, Keep panel and menu fit without horizontal overflow.
 - Fixed: the missing favicon (the only 404) and two high-severity Vite dev-server advisories (`npm audit fix`, Vite 7.3.6 → 7.3.8).
 - Not matching earlier notes: the nine-building `full-valley` fixture at 1280 × 720 averaged about 23–24 ms per frame on this integrated GPU, against 8.33 ms on the original development desktop. The earlier figures were never a cross-device guarantee; the polish pass looks at this.
+
+## Chapter 2 build — 8 December 2026
+
+- `npx tsc --noEmit`, `npm test` (37 checks, including `scripts/test-chapter2.mjs`: save migration from chapter 1 saves, kiln conservation and ordering, lens stage gating, sea-glass gathering and simulated pacing of about 17 minutes) and `npm run build` pass.
+- Automated UI playthrough from `?sandbox=1&scenario=chapter2&testSpeed=60`: start card → kiln 1–3 → lens 1–3 → completion dialog, no console errors.
+- Visual checks on `scenario=shore` with `lens=3&kiln=3`: desktop day and rainy night, the Meet Morrow camera, the Keep panel, and a 390×844 portrait phone with four resources in the bar.

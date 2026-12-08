@@ -15,9 +15,10 @@ Grow a castle on the back of Morrow, a six-legged stone guardian with a long roa
 - Gather stone from marked outcrops with a click, the Gather button, or **E**.
 - Open **Build**, choose a building, then a glowing pad. Quarries produce stone; gardens produce essence; forges make runestones.
 - Upgrade the Keep, unfold its wings, and work toward the Crown Beacon.
+- After the beacon, follow the answering light into chapter 2: fire the Glass Kiln for moonglass, build the Wayfinder Lens and turn it toward the sea at the Glass Shore.
 - **Drag** to orbit, **scroll** to zoom, **R** to reset the camera, **Space** to pause. **H** hides the UI; **V** opens scenic view; **C** brings you closer to Morrow.
 
-Progress saves in your browser. This is a single-player first chapter; there is no offline production.
+Progress saves in your browser. There are two chapters; there is no offline production.
 
 ## Development
 

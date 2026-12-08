@@ -4,20 +4,21 @@ import { fracturedRock } from '../world/geology';
 import { selectionVolume } from '../selection';
 import type { Outcrop } from '../game';
 export const OUTCROP_NAMES=['Split granite','Honey sandstone','Slate stack','Quartz outcrop'];
+const seaGlassMaterial=new THREE.MeshStandardMaterial({color:0xa9ddd2,emissive:0x3f9e93,emissiveIntensity:.28,roughness:.22,metalness:.05,transparent:true,opacity:.86,vertexColors:true});
 const stoneMaterials=[0x85948d,0xb8976c,0x627784,0xa5aaa0].map(color=>new THREE.MeshStandardMaterial({color,roughness:.87,vertexColors:true}));
 const seamMaterial=new THREE.MeshBasicMaterial({color:0xf4ca72,toneMapped:false});
 const crackMaterial=new THREE.MeshBasicMaterial({color:0x30382e,side:THREE.DoubleSide});
 const ringG=new THREE.TorusGeometry(.23,.028,5,28),markG=new THREE.OctahedronGeometry(.08);
 const haloG=new THREE.RingGeometry(1.42,1.48,48),haloM=new THREE.MeshBasicMaterial({color:0xf0c875,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false});
-export function createOutcrop(o:Outcrop){
-    const root=new THREE.Group(),variant=o.id%4,rng=rand(o.id*937+172),height=[2.2,1.8,2.1,2.55][variant];
-    root.name=OUTCROP_NAMES[variant];root.userData.pick={type:'outcrop',id:o.id};
+export function createOutcrop(o:Outcrop,seaGlass=false){
+    const root=new THREE.Group(),variant=seaGlass?3:o.id%4,rng=rand(o.id*937+172),height=[2.2,1.8,2.1,2.55][variant]*(seaGlass?.85:1);
+    root.name=seaGlass?'Sea-glass outcrop':OUTCROP_NAMES[variant];root.userData.pick={type:'outcrop',id:o.id};
     const chunks:THREE.Mesh[]=[];
     // Six overlapping geological pieces give each successful strike a real piece to remove.
     for(let i=0;i<6;i++){
         const angle=i*2.4,radius=i===5?0:.45+rng()*.25;
         const g=fracturedRock(o.id*73+i,new THREE.Color(0xffffff),variant===2?1:variant===3?2:0);
-        const chunk=new THREE.Mesh(g,stoneMaterials[variant]);chunk.position.set(Math.cos(angle)*radius,-.02,Math.sin(angle)*radius*.8);
+        const chunk=new THREE.Mesh(g,seaGlass?seaGlassMaterial:stoneMaterials[variant]);chunk.position.set(Math.cos(angle)*radius,-.02,Math.sin(angle)*radius*.8);
         const h=height*(i===5?1:.55+rng()*.4);
         chunk.scale.set(variant===2?1.65:1.0+rng()*.55,h,variant===2?.95:1.05+rng()*.3);
         chunk.rotation.y=rng()*Math.PI;chunk.castShadow=chunk.receiveShadow=true;root.add(chunk);chunks.push(chunk);
@@ -58,7 +59,7 @@ export function createOutcrop(o:Outcrop){
         crackG.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));crackG.computeBoundingSphere();
     }
     damage(o.hits);
-    return {root,chunks,proxy,weakPoints,damage,height,color:stoneMaterials[variant].color,
+    return {root,chunks,proxy,weakPoints,damage,height,seaGlass,color:(seaGlass?seaGlassMaterial:stoneMaterials[variant]).color,
         dispose(){chunks.forEach(c=>c.geometry.dispose());crackG.dispose();root.removeFromParent();}};
 }
 export type OutcropArt=ReturnType<typeof createOutcrop>;
