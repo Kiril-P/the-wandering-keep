@@ -107,9 +107,9 @@ export function populateVegetation(root: THREE.Group, origin:number, lib:ReturnT
         const z=side*(edge+direction*(.25+rng()*1.5)),y=renderedHeight(gx,z);
         // Reeds grow in clumps along the waterline rather than as evenly spread single stalks.
         if(patch>-.25 && !(r>.65&&r<1.5&&rng()<.55)) {
-            const clump=patch>.6?5:3;
+            const clump=3+Math.floor(rng()*(patch>.6?3:2));
             for(let k=0;k<clump;k++) {
-                const kx=x+(rng()-.5)*1.6,kz=z+direction*(rng()-.35)*.9;
+                const kx=x+(rng()-.5)*1.6,kz=z+side*direction*(rng()-.35)*.9;
                 reeds.push({x:kx,y:renderedHeight(origin+kx,kz)-.12,z:kz,s:(.55+rng()*.8)*(k?1:1.15),r,angle:rng()*6});
             }
         }

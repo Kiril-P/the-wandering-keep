@@ -83,7 +83,8 @@ export function riverSurface(origin:number,side:number,material:THREE.Material) 
             const offset=cross*(cross<0?profile.nearWidth+3:profile.farWidth+3);
             const z=side*(profile.center+offset);
             p.push(x,WATER_LEVEL,z);uv.push(u,gx/14);
-            depth.push(Math.max(0,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
+            // Signed (floored) depth, so interpolation crosses zero where the bank meets the water.
+            depth.push(Math.max(-1.5,WATER_LEVEL-surfaceHeight(gx,z)));region.push(regionAt(gx));
             if(i<TERRAIN_SEGMENTS&&j<columns-1){const a=i*columns+j;
                 if(side<0)index.push(a,a+columns,a+1,a+1,a+columns,a+columns+1);
                 else index.push(a,a+1,a+columns,a+1,a+columns+1,a+columns);
